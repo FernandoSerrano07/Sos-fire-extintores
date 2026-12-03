@@ -1105,6 +1105,15 @@ async function datosVisita(vid) {
 // Orden del reporte: por zona (en el orden en que aparecen) y luego por N°
 function ordenReporte(ext) { const z = zonasDe(ext); return ext.slice().sort((a, b) => z.indexOf(a.zona || '') - z.indexOf(b.zona || '') || (a.n || 0) - (b.n || 0)); }
 
+// Observaciones legibles al imprimir: letra un poco menor, ajuste de texto y fila que crece según el largo
+function obsCelda(ws, cell, rowNum, anchoCh, hMin) {
+  const txt = String(cell.value || ''); if (!txt) return;
+  cell.font = { ...(cell.font || {}), name: 'Arial', size: 9 };
+  cell.alignment = { ...(cell.alignment || {}), wrapText: true, vertical: 'middle', horizontal: 'left' };
+  const porLinea = Math.max(10, anchoCh * 1.05);
+  const lineas = txt.split(/\n/).reduce((n, t) => n + Math.max(1, Math.ceil(t.length / porLinea)), 0);
+  const row = ws.getRow(rowNum); row.height = Math.max(hMin || 0, lineas * 12 + 6);
+}
 // Resumen "Acciones correctivas o de mejora" y firmas al pie del Excel (sirve para cualquier formato)
 function cierreXlsx(ws, wb, rn, { c, v, ext, rev }, cA, cZ, h, izq, der) {
   const LA = letraCol(cA), LZ = letraCol(cZ);
@@ -1164,7 +1173,7 @@ async function exportXlsxFmt({ c, v, ext, rev }) {
       else if (it.t === 'recP') { const x = rv.recProx || e.recProx || ''; put(it.c, x, ['vencida', 'pronto'].includes(venc(x))); }
       else if (it.t === 'ph') put(it.c, esCO2(e.tipo) ? (rv.ph || e.ph || '') : rv.t && !rv.sit ? 'n/a' : '', esCO2(e.tipo) && phVencido(rv.ph || e.ph));
       else if (it.t === 'alt') { const a = altNum(rv.altura || e.altura); if (a != null) put(it.c, a.toFixed(2), a > ALT_MAX); }
-      else if (it.t === 'obs') put(it.c, obsReporte(e, rv));
+      else if (it.t === 'obs') { put(it.c, obsReporte(e, rv)); const mg = merges.find(([l]) => l === it.c); let an = 0; for (let k = it.c; k <= (mg ? mg[1] : it.c); k++) an += ws.getColumn(k).width || 8; obsCelda(ws, ws.getCell(rn, it.c), rn, an, h); }
       else if (it.t === 'chk') {
         const val = cc[it.k]; if (!val) continue; const cr = CK[it.k]; const bad = !esBueno(cr, val);
         if (it.cb) put(cr.o[0][0] === val ? it.cb : it.cm, '✓', bad); else put(it.c, (cr.o.find((o) => o[0] === val) || [, ''])[1], bad);
@@ -1208,6 +1217,8 @@ async function exportXlsx({ c, v, ext, rev }) {
   set('I3', 'Fecha de inspección'); set('I4', fmtFecha(v.fecha)); for (const r of ['T3:U3', 'T4:U4']) ws.unMergeCells(r); ws.mergeCells('T3:AA3'); ws.mergeCells('T4:AA4'); set('T3', 'Realizado por'); set('T4', 'Equipo SOS FIRE');
   const proto = ws.getRow(9); const protoSt = {}; for (let col = 2; col <= 35; col++) protoSt[col] = clone(proto.getCell(col).style);
   const h = proto.height;
+  // Observaciones más anchas para que el comentario no salga apretado al imprimir
+  ws.getColumn('AI').width = 30; const anchoObs = ['AF', 'AG', 'AH', 'AI'].reduce((a, l) => a + (ws.getColumn(l).width || 8), 0);
   const lista = ordenReporte(ext); let rn = 9;
   const red = { argb: 'FFC90012' };
   for (const e of lista) {
@@ -1226,7 +1237,7 @@ async function exportXlsx({ c, v, ext, rev }) {
     if (U('recargas')) { put('AB', r.recAnt || e.recAnt || ''); put('AC', r.recProx || e.recProx || '', ['vencida', 'pronto'].includes(venc(r.recProx || e.recProx))); }
     if (U('ph')) put('AD', esCO2(e.tipo) ? (r.ph || e.ph || '') : r.t && !r.sit ? 'n/a' : '', esCO2(e.tipo) && phVencido(r.ph || e.ph));
     const aN = altNum(r.altura || e.altura); if (aN != null && U('altura')) put('AE', aN.toFixed(2), aN > ALT_MAX);
-    put('AF', obsReporte(e, r));
+    put('AF', obsReporte(e, r)); obsCelda(ws, ws.getCell(`AF${rn}`), rn, anchoObs, h);
     rn++;
   }
   // Columnas que este cliente no usa: se ocultan (cada cliente tiene su propio formato)
