@@ -1163,12 +1163,12 @@ async function exportXlsxFmt({ c, v, ext, rev }) {
   const red = { argb: 'FFC90012' }; let rn = fi;
   for (const e of ordenReporte(ext)) {
     const row = ws.getRow(rn); if (h) row.height = h;
-    for (let col = 1; col <= cmax; col++) { row.getCell(col).style = clone(protoSt[col]); }
+    for (let col = 1; col <= cmax; col++) { row.getCell(col).style = clone(protoSt[col]); row.getCell(col).numFmt = '@'; }
     for (const [l, r] of merges) { try { ws.mergeCells(rn, l, rn, r); } catch (er) { /* ya unida */ } }
     const rv = rev[e.id] || {}; const cc = rv.c || {};
     const put = (col, val, bad) => { const cell = ws.getCell(rn, col); cell.value = val; if (bad) cell.font = { ...clone(cell.font), color: red, bold: true }; };
     for (const it of f.items) {
-      if (it.t === 'n') put(it.c, e.n); else if (it.t === 'zona') put(it.c, e.zona); else if (it.t === 'area') put(it.c, e.area); else if (it.t === 'marca') put(it.c, e.marca);
+      if (it.t === 'n') { put(it.c, e.n); ws.getCell(rn, it.c).numFmt = 'General'; } else if (it.t === 'zona') put(it.c, e.zona); else if (it.t === 'area') put(it.c, e.area); else if (it.t === 'marca') put(it.c, e.marca);
       else if (it.t === 'tipo') put(it.c, e.tipo); else if (it.t === 'cap') put(it.c, e.capacidad); else if (it.t === 'serie') put(it.c, e.serie); else if (it.t === 'num') put(it.c, e.numero);
       else if (it.t === 'recA') put(it.c, rv.recAnt || e.recAnt || '');
       else if (it.t === 'recP') { const x = rv.recProx || e.recProx || ''; put(it.c, x, ['vencida', 'pronto'].includes(venc(x))); }
@@ -1224,7 +1224,7 @@ async function exportXlsx({ c, v, ext, rev }) {
   const red = { argb: 'FFC90012' };
   for (const e of lista) {
     const row = ws.getRow(rn); row.height = h;
-    for (let col = 2; col <= 35; col++) row.getCell(col).style = clone(protoSt[col]);
+    for (let col = 2; col <= 35; col++) { row.getCell(col).style = clone(protoSt[col]); if (col > 5) row.getCell(col).numFmt = '@'; }
     if (rn > 9) ws.mergeCells(`AF${rn}:AI${rn}`);
     const r = rev[e.id] || {}; const cc = r.c || {};
     const put = (col, val, bad) => { const cell = ws.getCell(`${col}${rn}`); cell.value = val; if (bad) cell.font = { ...clone(cell.font), color: red, bold: true }; };
