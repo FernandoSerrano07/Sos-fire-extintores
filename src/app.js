@@ -128,11 +128,12 @@ function estado(rev) {
   return 'ok';
 }
 const fallasDe = (rev) => (rev && rev.sit === 'noenc' ? ['No se encontró'] : []).concat(Object.values(CK).filter((c) => rev && rev.c && rev.c[c.k] && !esBueno(c, rev.c[c.k])).map((c) => `${c.l.replace(' del manómetro', '').replace(' de uso', '')}: ${optLabel(c.k, rev.c[c.k])}`));
-// Recarga "MM/AAAA": vencida, por vencer (este mes o el siguiente) o al día
+// Recarga "MM/AAAA": vencida, por vencer (solo el mes en curso) o al día.
+// Los del mes siguiente quedan normales para no confundir al hacer órdenes de compra.
 function venc(mmaaaa) {
   const m = String(mmaaaa || '').match(/^(\d{1,2})\/(\d{4})$/); if (!m) return null;
   const d = new Date(); const diff = (+m[2] * 12 + (+m[1] - 1)) - (d.getFullYear() * 12 + d.getMonth());
-  return diff < 0 ? 'vencida' : diff <= 1 ? 'pronto' : 'ok';
+  return diff < 0 ? 'vencida' : diff === 0 ? 'pronto' : 'ok';
 }
 const sumarMeses = (mmaaaa, n) => { const m = String(mmaaaa).match(/^(\d{1,2})\/(\d{4})$/); if (!m) return ''; const t = +m[2] * 12 + (+m[1] - 1) + n; return `${String(t % 12 + 1).padStart(2, '0')}/${Math.floor(t / 12)}`; };
 const mesActual = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
