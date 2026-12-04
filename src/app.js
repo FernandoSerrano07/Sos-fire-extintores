@@ -1422,15 +1422,10 @@ async function exportDocx({ c, v, ext, rev }) {
           const rA = rv.recAnt || e.recAnt, rP = rv.recProx || e.recProx;
           mkP([{ t: 'Ubicación: ', b: true }, { t: `${e.area || '—'}${rA ? ` · Recarga: ${fechaAMMAADoc(rA, f.estilo)}` : ''}${rP ? ` · Próxima recarga: ${fechaAMMAADoc(rP, f.estilo)}` : ''}` }]);
           mkP([{ t: 'Observación: ', b: true }, { t: h.join(' / ') }]);
-          mkP([{ t: 'Recomendación técnica: ', b: true }, { t: recomendacionDe(h, e, rv) }]);
+          if (!esMyre({ rv, h })) mkP([{ t: 'Recomendación técnica: ', b: true }, { t: recomendacionDe(h, e, rv) }]); // los retirados para MYRE no llevan recomendación
         }
       }
     } else mkP([{ t: 'No se identificaron equipos con condiciones particulares durante esta inspección.' }]);
-    const venceYa = lista.filter((e) => ['vencida', 'pronto'].includes(venc((rev[e.id] || {}).recProx || e.recProx)));
-    if (venceYa.length) {
-      mkP([{ t: 'Recargas vencidas o que vencen este mes', b: true }]);
-      mkP([{ t: venceYa.map((e) => `ID ${e.numero || String(e.n).padStart(2, '0')} (${fechaAMMAADoc((rev[e.id] || {}).recProx || e.recProx, f.estilo)})`).join(', ') + '.', rojo: true }]);
-    }
   }
   wTodos(doc, 'p').forEach((p) => { wReemplazar(p, /Lic(?:da|do)?\.?\s*Geraldine\s+Mart[ií]nez/gi, () => FIRMA.nombre); wReemplazar(p, /Coordinador(?:a)?\s+de\s+Operaciones/gi, () => FIRMA.cargo); });
   zip.file('word/document.xml', new XMLSerializer().serializeToString(doc));
@@ -1474,7 +1469,6 @@ async function exportDocxGen({ c, v, ext, rev }) {
   const cx = 2286000, cy = Math.round(cx * 269 / 700);
   const logo = `<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   const resumen = partesNegrita(textoResumen({ c, v, ext, rev })).map((p) => run(p.t, { b: p.b, sz: 20 })).join('');
-  const venceYa = lista.filter((e) => ['vencida', 'pronto'].includes(venc((rev[e.id] || {}).recProx || e.recProx)));
   const tecs = tecnicosDe(v);
   const body = [logo,
     par(run('Reporte de inspección de extintores', { b: true, sz: 30, rojo: true }), { after: 40 }),
@@ -1482,7 +1476,6 @@ async function exportDocxGen({ c, v, ext, rev }) {
     par(run(`Fecha de la visita: ${fmtFecha(v.fecha)} · ${lista.length} extintores${tecs ? ' · Técnicos: ' + tecs : ''}`, { sz: 18, color: '555555' }), { after: 200 }),
     tabla, par('', { after: 200 }),
     par(run('Acciones correctivas o de mejora', { b: true, sz: 24 }), { after: 80 }), par(resumen, { al: 'both', after: 160 }),
-    venceYa.length ? par(run('Recargas vencidas o que vencen este mes: ', { b: true, sz: 20 }) + run(venceYa.map((e) => `N° ${e.n} (${(rev[e.id] || {}).recProx || e.recProx})`).join(', ') + '.', { sz: 20, rojo: true }), { after: 160 }) : '',
     par('', { after: 400 }), par(run('Atentamente,', { sz: 20 }), { al: 'center', after: 300 }),
     par(run(FIRMA.nombre, { b: true, sz: 22 }), { al: 'center', after: 0 }), par(run(`${FIRMA.cargo} SOS FIRE`, { sz: 20, rojo: true }), { al: 'center', after: 0 }),
   ].join('');
