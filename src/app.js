@@ -662,14 +662,14 @@ function pintarFicha() {
     </div>
     ${ed.aviso ? `<div class="editbar warn">${ed.aviso}</div>` : r ? `<div class="editbar"><b>${otro ? 'Ya lo revisó ' + esc(r.by) : 'Ya revisado'}</b> (${hhmm(r.t)}): ${esc(antes)}${r.obs ? ' — “' + esc(r.obs) + '”' : ''}.${otro ? ' Solo cámbielo si encontró algo distinto.' : ''}</div>` : ''}
     <button class="allok" data-act="todoBien">${ed.prevMalo ? '✓ Cambiar a todo bien' : '✓ Todo bien · Guardar'}</button>
-    <div class="lbl">Situación del extintor</div>
-    <div class="seg sit">${SIT.map(([v, l]) => `<button data-act="sit" data-v="${v}" class="${ed.sit === v ? (v === '' ? 'g' : v === 'noenc' ? 'b' : 'w') : ''}">${l}</button>`).join('')}</div>
+    ${fmtSinChk(cliente(S.cid)) ? '' : `<div class="lbl">Situación del extintor</div>
+    <div class="seg sit">${SIT.map(([v, l]) => `<button data-act="sit" data-v="${v}" class="${ed.sit === v ? (v === '' ? 'g' : v === 'noenc' ? 'b' : 'w') : ''}">${l}</button>`).join('')}</div>`}
     ${ed.sit ? `<div class="editbar" style="margin-top:10px">${ed.sit === 'noenc' ? 'No se encontró en su lugar: queda como hallazgo. Anote dónde estaba o dónde puede estar.' : ed.sit === 'reserva' ? 'Está de reserva: no se revisa el estado, solo queda anotado.' : 'Fue retirado del sitio (por ejemplo a MYRE o a bodega). Anote el motivo abajo.'}</div>` : `
     ${critDe(S.cid).length ? '<div class="lbl">Verificar estado</div>' : ''}
     <div>${critDe(S.cid).map((c) => `<div class="crit ${c.wide ? 'wide' : ''}"><span class="l">${c.l}${c.k === 'presion' && esCO2(e.tipo) ? ' <small class="muted">· el CO₂ no tiene manómetro</small>' : ''}</span><div class="seg">${c.o.map(([v, l]) => `<button data-act="crit" data-k="${c.k}" data-v="${v}" class="${ed.c[c.k] === v ? (esBueno(c, v) ? 'g' : 'b') : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     ${usa(S.cid, 'altura') ? `<div class="crit wide"><span class="l">Altura al tope (metros) <small id="altHint" style="color:var(--warn);font-weight:700">${altNum(ed.altura) > ALT_MAX ? '· pasa de 1.53 m' : ''}</small></span>
       <input id="fAlt" class="altin" inputmode="decimal" placeholder="1.50" value="${esc(ed.altura)}"></div>` : ''}
-    <div class="crit wide"><span class="l">Soporte</span><div class="seg">${SOP.map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}
+    ${fmtSinChk(cliente(S.cid)) ? '' : `<div class="crit wide"><span class="l">Soporte</span><div class="seg">${SOP.map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}`}
     ${usa(S.cid, 'recargas') || usa(S.cid, 'ph') ? `    <div class="dates">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Fechas</span><span class="muted" style="font-size:11.5px">${r ? '' : 'Vienen de la inspección pasada'}</span></div>
       <div class="g3">
