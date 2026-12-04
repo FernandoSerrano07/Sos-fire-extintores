@@ -513,8 +513,8 @@ function renderReporte() {
         </div>
         <div style="display:flex;flex-direction:column;gap:8px">${zonas.map((z) => `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="font-weight:600">${esc(zonaCorta(z.z))}</span><span class="muted">${z.d} / ${z.t}</span></div><div class="bar" style="height:6px"><i style="width:${(z.ok / z.t) * 100}%;background:var(--ok)"></i><i style="width:${(z.bad / z.t) * 100}%;background:var(--red)"></i></div></div>`).join('')}</div>
       </div>
-      <div class="card"><h3>Descargar reporte</h3><p class="muted" style="margin:0 0 10px;font-size:12.5px">Sale en el formato de la hoja 2: Paso 1 y Paso 2, con las marcas en Bueno/Malo o Sí/No.</p>
-        <div style="display:grid;grid-template-columns:${esWord(cliente(S.cid)) ? '1fr 1fr 1fr' : '1fr 1fr'};gap:8px">${esWord(cliente(S.cid)) ? '<button class="btn" data-act="docx" style="height:52px;color:#2B579A;border-color:#2B579A">⬇ Word</button>' : ''}<button class="btn xl" data-act="xlsx" style="height:52px">⬇ Excel</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
+      <div class="card"><h3>Descargar reporte</h3><p class="muted" style="margin:0 0 10px;font-size:12.5px">En Word, Excel o PDF. El Word y el Excel se pueden editar antes de enviarlos.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="btn" data-act="docx" style="height:52px;color:#2B579A;border-color:#2B579A">⬇ Word</button><button class="btn xl" data-act="xlsx" style="height:52px">⬇ Excel</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
       <div class="card"><h3>Recarga por vencer (${porVencer.length})</h3>${porVencer.length ? porVencer.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1">${esc(e.area)}<br><span class="muted">${esc([e.marca, e.tipo, e.capacidad].join(' · '))}</span></span>${vencPill(e, S.rev[e.id])}</div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Ninguno vence este mes ni el siguiente.</p>'}</div>
       <div class="card"><h3>Hallazgos (${fallas.length})</h3>${fallas.length ? fallas.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1"><b>${esc(e.area)}</b><br><span class="muted">${esc(fallasDe(S.rev[e.id]).join(' · '))}${S.rev[e.id].obs ? ' — ' + esc(S.rev[e.id].obs) : ''}</span></span><b style="color:var(--red)">Corregir ›</b></div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Sin fallas registradas.</p>'}</div>
       ${v ? tarjetaResumen(v, c, ext, S.rev, true) : ''}
@@ -989,7 +989,7 @@ function renderACliente(cid) {
         <div class="tags">${stV}<span class="tg">${ICON.ext}${ext.length} extintores</span><span class="tg">${ICON.cal}${esc(frecTxt(c))}</span>${c.fijado ? `<span class="tg">${ICON.pinS}Fijado</span>` : ''}${c.creadoPor ? `<span class="tg">${ICON.users}Creado por ${esc(c.creadoPor)}</span>` : ''}</div></div></div>
       <div class="inline">
         ${S.aVisitas.length ? `<select class="sm" id="selV" aria-label="Visita">${S.aVisitas.map((x) => `<option value="${x.id}" ${x.id === S.aVid ? 'selected' : ''}>Visita ${fmtFecha(x.fecha)}${x.estado === 'en_curso' ? ' (en curso)' : ''}</option>`).join('')}</select>` : ''}
-        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button>${esWord(cliente(S.aCid)) ? '<button class="btn" data-act="docxA" style="color:#2B579A">⬇ Word</button>' : ''}<button class="btn xl" data-act="xlsxA">⬇ Excel</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
+        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button><button class="btn" data-act="docxA" style="color:#2B579A">⬇ Word</button><button class="btn xl" data-act="xlsxA">⬇ Excel</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
       </div></div>
     ${v ? `<div class="kpis">
       ${kpiCard('live', 'g', 'Avance', pctT + ' %', '', barRes(r, 8))}
@@ -1013,7 +1013,7 @@ function renderACliente(cid) {
         <div><span class="lbl">${esc(encLabel(c))}</span>${F(v).enc ? `<img src="${F(v).enc}" alt="Firma encargado">` : '<div class="nofirma">Sin firma todavía</div>'}<b>${esc(F(v).encNombre || '—')}</b></div></div></div></div>
     </div></div>` : `<div class="emptyc">Este proyecto no tiene visitas todavía. Pulse <b>Iniciar visita de hoy</b> para empezar.</div>`}
     <div class="cols"><div class="main"><div class="card2">${hd('clock', 'v', 'Historial de visitas', S.aVisitas.length)}<div class="tbl"><table><thead><tr><th>Fecha</th><th>Técnicos</th><th>Resultado</th><th>Estado</th><th style="text-align:right;padding-right:18px">Reporte</th></tr></thead><tbody>
-      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> ${esWord(cliente(x.cid)) ? `<button class="btn sm" data-act="docxV" data-id="${x.id}" style="color:#2B579A">Word</button> ` : ''}<button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">Excel</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
+      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> <button class="btn sm" data-act="docxV" data-id="${x.id}" style="color:#2B579A">Word</button> <button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">Excel</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
     </tbody></table></div></div>
       <div class="card2">${hd('wrench', 'n', 'Extintores del proyecto', ext.length)}<div class="bd">
         <div class="inline" style="margin-bottom:10px"><input id="aExtQ" placeholder="Buscar por N°, área, marca, serie…" style="flex:1;min-width:160px;height:38px;border:1.5px solid #ddd;border-radius:10px;padding:0 10px"><button class="btn sm" data-act="aExtNuevo">+ Agregar</button><button class="btn sm" data-act="aExtExcel">⬇ Lista Excel</button><button class="btn sm" data-act="aExtImp">⬆ Cargar Excel</button></div>
@@ -1405,6 +1405,61 @@ async function exportDocx({ c, v, ext, rev }) {
   descargar(nombreArchivo(c, v, 'docx'), blob);
 }
 
+// Word editable para cualquier proyecto (formato estándar o Excel del cliente): logo, datos de la visita, tabla y resumen
+async function exportDocxGen({ c, v, ext, rev }) {
+  const x = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const run = (t, { b, sz = 18, rojo, color } = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? '<w:b/>' : ''}${rojo ? '<w:color w:val="C90012"/>' : color ? `<w:color w:val="${color}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const par = (runs, { al = 'left', after = 80 } = {}) => `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/><w:jc w:val="${al}"/></w:pPr>${runs}</w:p>`;
+  const lista = ordenReporte(ext);
+  const STD = [['n', 'N°'], ['zona', 'Zona'], ['area', 'Área'], ['marca', 'Marca'], ['tipo', 'Tipo'], ['cap', 'Capacidad'], ['serie', 'Serie'], ['recA', 'Recarga anterior'], ['recP', 'Próxima recarga'], ['ph', 'PH'], ['estado', 'Estado'], ['obs', 'Observaciones']]
+    .filter(([t]) => !(t === 'recA' || t === 'recP') || usa(c.id, 'recargas')).filter(([t]) => t !== 'ph' || usa(c.id, 'ph')).map(([t, l]) => ({ t, l }));
+  const its = c.formato ? c.formato.items.filter((i) => i.t !== 'skip') : STD;
+  const val = (it, e, rv) => {
+    switch (it.t) {
+      case 'n': return [e.n]; case 'zona': return [zonaCorta(e.zona)]; case 'area': return [e.area]; case 'marca': return [e.marca]; case 'tipo': return [e.tipo]; case 'cap': return [e.capacidad]; case 'serie': return [e.serie]; case 'num': return [e.numero];
+      case 'recA': return [rv.recAnt || e.recAnt || '']; case 'recP': { const r = rv.recProx || e.recProx || ''; return [r, ['vencida', 'pronto'].includes(venc(r))]; }
+      case 'ph': { const p = rv.ph || e.ph || ''; return [esCO2(e.tipo) ? p : rv.t && !rv.sit ? 'n/a' : '', esCO2(e.tipo) && phVencido(p)]; }
+      case 'alt': { const a = altNum(rv.altura || e.altura); return a == null ? [''] : [a.toFixed(2), a > ALT_MAX]; }
+      case 'estado': { const s = estado(rv); return [s === 'pend' ? 'Pendiente' : s === 'esp' ? SIT_TXT[rv.sit] : s === 'bad' ? fallasDe(rv).join(', ') || 'Con falla' : 'Bien', s === 'bad']; }
+      case 'obs': return [fmtSinChk(c) ? obsWord(e, rv, false) : obsReporte(e, rv), fmtSinChk(c) && estado(rv) === 'bad'];
+      case 'chk': { const cc = rv.c || {}; return cc[it.k] ? [optLabel(it.k, cc[it.k]), !esBueno(CK[it.k], cc[it.k])] : ['']; }
+      default: return [''];
+    }
+  };
+  const anchoTotal = 14400; const peso = (t) => (t === 'obs' ? 5 : t === 'area' || t === 'estado' ? 3.2 : t === 'n' ? 0.8 : 1.4);
+  const tot = its.reduce((a, it) => a + peso(it.t), 0); const anchos = its.map((it) => Math.round((peso(it.t) / tot) * anchoTotal));
+  const borde = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((k) => `<w:${k} w:val="single" w:sz="4" w:color="BBBBBB"/>`).join('') + '</w:tblBorders>';
+  const celda = (t, w, { b, rojo, fondo, al = 'center', color } = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${fondo ? `<w:shd w:val="clear" w:color="auto" w:fill="${fondo}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${par(run(t, { b: b || rojo, rojo, sz: 15, color }), { al, after: 0 })}</w:tc>`;
+  const filaEnc = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${its.map((it, i) => celda(it.l, anchos[i], { b: true, fondo: 'C90012', color: 'FFFFFF' })).join('')}</w:tr>`;
+  const filas = lista.map((e) => { const rv = rev[e.id] || {}; return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${its.map((it, i) => { const [t, bad] = val(it, e, rv); return celda(t == null ? '' : t, anchos[i], { rojo: !!bad, al: ['area', 'obs', 'estado'].includes(it.t) ? 'left' : 'center' }); }).join('')}</w:tr>`; }).join('');
+  const tabla = `<w:tbl><w:tblPr><w:tblW w:w="${anchoTotal}" w:type="dxa"/>${borde}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${anchos.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${filaEnc}${filas}</w:tbl>`;
+  const cx = 2286000, cy = Math.round(cx * 269 / 700);
+  const logo = `<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  const resumen = partesNegrita(textoResumen({ c, v, ext, rev })).map((p) => run(p.t, { b: p.b, sz: 20 })).join('');
+  const venceYa = lista.filter((e) => ['vencida', 'pronto'].includes(venc((rev[e.id] || {}).recProx || e.recProx)));
+  const tecs = tecnicosDe(v);
+  const body = [logo,
+    par(run('Reporte de inspección de extintores', { b: true, sz: 30, rojo: true }), { after: 40 }),
+    par(run(`${c.nombre}${c.lugar && c.lugar !== c.nombre ? ' · ' + c.lugar : ''}`, { b: true, sz: 22 }), { after: 40 }),
+    par(run(`Fecha de la visita: ${fmtFecha(v.fecha)} · ${lista.length} extintores${tecs ? ' · Técnicos: ' + tecs : ''}`, { sz: 18, color: '555555' }), { after: 200 }),
+    tabla, par('', { after: 200 }),
+    par(run('Acciones correctivas o de mejora', { b: true, sz: 24 }), { after: 80 }), par(resumen, { al: 'both', after: 160 }),
+    venceYa.length ? par(run('Recargas vencidas o que vencen este mes: ', { b: true, sz: 20 }) + run(venceYa.map((e) => `N° ${e.n} (${(rev[e.id] || {}).recProx || e.recProx})`).join(', ') + '.', { sz: 20, rojo: true }), { after: 160 }) : '',
+  ].join('');
+  const sect = '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect}</w:body></w:document>`;
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/></Relationships>');
+  zip.file('word/media/logo.png', LOGO_B64, { base64: true });
+  zip.file('word/document.xml', docXml);
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  descargar(nombreArchivo(c, v, 'docx'), blob);
+}
+// Botón Word: el Word propio del cliente si lo tiene; si no, el Word editable estándar
+const exportWord = (d) => (esWord(d.c) && d.c.formatoTpl ? exportDocx(d) : exportDocxGen(d));
+
 // Subir el Excel de un cliente (solo administrador): se leen sus columnas y se confirman
 async function subirFormato(file) {
   if (!file) return; const c = cliente(S.aCid); if (!c) return;
@@ -1675,9 +1730,9 @@ const ACT = {
     if (!falta.length && !(await ask('Terminar visita', 'La visita queda cerrada y pasa al historial con las firmas. Si falta algo, el administrador puede reabrirla.', 'Terminar'))) return;
     if (f.tecNombre == null) Cloud.updateVisita(S.vid, { 'firmas.tecNombre': tecnicosDe(S.visita) || yo() }).catch(cloudError); await Cloud.updateVisita(S.vid, { estado: 'terminada', cerrada: Date.now(), resumen: calcResumen(S.ext, S.rev), ultimaAct: { texto: `${yo().split(' ')[0]} terminó la visita`, t: Date.now(), by: yo() } }).catch(cloudError); toast('Visita terminada'); go('#/'); },
   xlsx: () => run(async () => exportXlsx(await datosVisita(S.vid))),
-  docx: () => run(async () => exportDocx(await datosVisita(S.vid))),
-  docxA: () => run(async () => exportDocx(await datosVisita(S.aVid))),
-  docxV: (el) => run(async () => exportDocx(await datosVisita(el.dataset.id))),
+  docx: () => run(async () => exportWord(await datosVisita(S.vid))),
+  docxA: () => run(async () => exportWord(await datosVisita(S.aVid))),
+  docxV: (el) => run(async () => exportWord(await datosVisita(el.dataset.id))),
   pdf: () => run(async () => exportPdf(await datosVisita(S.vid))),
   // administrador
   fijar: (el) => { const c = cliente(el.dataset.id); Cloud.updateCliente(c.id, { fijado: !c.fijado }).catch(cloudError); toast(c.fijado ? 'Quitado de fijados' : `${c.nombre} fijado arriba`); },
