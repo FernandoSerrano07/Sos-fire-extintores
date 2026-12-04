@@ -354,7 +354,7 @@ function renderNuevo() {
       ${NV.frecuencia === 'semanal' ? `<label class="field">¿Qué día?<select id="nvD">${DIAS.map((d, i) => `<option value="${i}" ${+NV.dia === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
       <div class="field">¿Cómo cargo los extintores?
         <button class="opt ${NV.carga === 'recorrido' ? 'on' : ''}" data-act="nvC" data-v="recorrido"><b>Los agrego en el recorrido</b><span>Cada extintor que reviso queda guardado para la próxima visita.</span></button>
-        <button class="opt ${NV.carga === 'excel' ? 'on' : ''}" data-act="nvC" data-v="excel" style="margin-top:6px"><b>Subir el Excel del cliente</b><span>${NV.excel ? `✓ ${esc(NV.excelNombre)}: ${NV.excel.length} extintores encontrados` : 'Formato de inspección (hoja 2): N°, Zona, Área, Marca, Tipo, Capacidad, Serie, Número.'}</span></button>
+        <button class="opt ${NV.carga === 'excel' ? 'on' : ''}" data-act="nvC" data-v="excel" style="margin-top:6px"><b>Subir el archivo del cliente (Word, Excel o PDF)</b><span>${NV.excel ? `✓ ${esc(NV.excelNombre)}: ${NV.excel.length} extintores encontrados${NV.fmt ? '. El reporte saldrá en este mismo Word.' : ''}` : 'El inventario con sus columnas (Área, Marca, Tipo, Capacidad, fechas de recarga…). Si es Word, el reporte saldrá en ese mismo formato.'}</span></button>
       </div>
       <div class="err" id="nvErr" style="text-align:left"></div>
     </div>
@@ -367,12 +367,12 @@ function renderNuevo() {
 async function crearProyecto() {
   const nombre = NV.nombre.trim().replace(/\s+/g, ' '); const lugar = NV.lugar.trim();
   if (!nombre) { $('nvErr').textContent = 'Escriba el nombre del cliente.'; $('nvN').focus(); return; }
-  if (NV.carga === 'excel' && !NV.excel) { $('nvErr').textContent = 'Seleccione el Excel del cliente o elija "Los agrego en el recorrido".'; return; }
-  const c = { nombre, lugar, frecuencia: NV.frecuencia, dia: NV.frecuencia === 'semanal' ? +NV.dia : null, fijado: NV.frecuencia === 'semanal', creadoPor: yo() };
+  if (NV.carga === 'excel' && !NV.excel) { $('nvErr').textContent = 'Seleccione el archivo del cliente o elija "Los agrego en el recorrido".'; return; }
+  const c = { nombre, lugar, frecuencia: NV.frecuencia, dia: NV.frecuencia === 'semanal' ? +NV.dia : null, fijado: NV.frecuencia === 'semanal', creadoPor: yo(), ...(NV.fmt || {}) };
   const cid = await Cloud.crearCliente(c);
   if (NV.excel) Cloud.addExtintores(cid, NV.excel).catch(cloudError);
   const vid = nuevaVisita({ ...c, id: cid });
-  Object.assign(NV, { nombre: '', lugar: '', frecuencia: 'unica', carga: 'recorrido', excel: null, excelNombre: '' });
+  Object.assign(NV, { nombre: '', lugar: '', frecuencia: 'unica', carga: 'recorrido', excel: null, excelNombre: '', fmt: null });
   toast(`Proyecto ${nombre} creado`); go('#/v/' + vid);
 }
 
@@ -403,7 +403,18 @@ async function leerExcelCliente(file) {
 }
 $('fileX').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { NV.excel = await leerExcelCliente(f); NV.excelNombre = f.name; NV.carga = 'excel'; } catch (err) { NV.excel = null; toast(err.message); }
+  NV.fmt = null;
+  try {
+    if (/\.pdf$/i.test(f.name)) throw new Error('Los archivos PDF todavía no se pueden leer. Por ahora use el Word o el Excel del cliente.');
+    if (/\.docx$/i.test(f.name)) {
+      // Word: se toman los extintores de su tabla y el Word queda como formato del reporte
+      const buf = await f.arrayBuffer(); const fm = await parsearDocx(buf); if (!fm) throw new Error('No encontré en el Word una tabla con títulos como Agente, Marca, Ubicación, Recarga.');
+      const lista = extintoresDeDocx(fm); if (!lista.length) throw new Error('La tabla del Word no trae extintores.');
+      delete fm.datos; let bin = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+      const b64 = btoa(bin); NV.excel = lista; if (b64.length <= 900000) NV.fmt = { formato: fm, formatoTpl: b64 }; else toast('El Word es muy pesado para guardarlo como formato; se cargan solo los extintores');
+    } else NV.excel = await leerExcelCliente(f);
+    NV.excelNombre = f.name; NV.carga = 'excel';
+  } catch (err) { NV.excel = null; toast(err.message); }
   renderNuevo();
 };
 
@@ -913,7 +924,7 @@ function renderAHome() {
       ${kpiCard('alert', 'r', 'Fallas encontradas hoy', fallasHoy, fallasHoy ? 'requieren atención' : 'sin novedades', '', fallasHoy ? '#C90012' : '')}
       ${(() => { const V = vencimientos(); return `<div class="kclick" data-act="verVenc">${kpiCard('wrench', 'a', 'Recargas este mes', V.mes.length, V.venc.length ? `<span style="color:var(--red-ink);font-weight:600">+ ${V.venc.length} ya vencidas</span> · ver lista →` : 'ver lista →', '', V.mes.length || V.venc.length ? '#B25E00' : '')}</div>`; })()}
     </div>
-    ${!S.clientes.length ? `<div class="box"><h2>Empecemos</h2><p class="sub" style="margin:0">Cargue Decameron Salinitas con sus ${DECAMERON.extintores.length} extintores de la hoja 2, o cree un proyecto nuevo.</p><div class="inline"><button class="btn pri" data-act="cargarDecameron">Cargar Decameron Salinitas</button><button class="btn" data-act="go" data-h="#/nuevo">Crear otro proyecto</button></div></div>` : ''}
+    ${!S.clientes.length ? `<div class="box"><h2>Empecemos</h2><p class="sub" style="margin:0">Cargue su proyecto en Word, Excel o PDF, o cree uno nuevo y agregue los extintores durante el recorrido.</p><div class="inline"><button class="btn pri" data-act="nvArchivo">Cargar proyecto (Word, Excel o PDF)</button><button class="btn" data-act="go" data-h="#/nuevo">Crear proyecto sin archivo</button></div></div>` : ''}
     ${fij.length ? `<section class="sec">${secH('pinS', 'r', 'Fijados', fij.length, 'clientes de visita frecuente, siempre arriba')}<div class="gridP">${fij.map(card).join('')}</div></section>` : ''}
     <section class="sec">${secH('cal', 'b', `Este mes · ${MESES[new Date().getMonth()]}`, mes.length, 'el 1.º del próximo mes pasan al archivo')}
       <div class="gridP">${mes.map(card).join('')}<div class="pc add" data-act="go" data-h="#/nuevo" role="link" tabindex="0"><span class="lg">+</span>Nuevo proyecto</div></div></section>
@@ -1589,6 +1600,7 @@ const ACT = {
   salir: async () => { if (await ask('Cerrar sesión', '¿Salir de la app en este dispositivo?', 'Salir')) { salirVisita(); stopAll('list'); for (const k of Object.keys(UX)) { UX[k](); delete UX[k]; } S.allExt = {}; await Cloud.logout(); } },
   cliente: (el) => (location.hash === '#/nuevo' && !el.closest('.sugg') ? null : entrarCliente(el.dataset.id)),
   nvF: (el) => { NV.frecuencia = el.dataset.v; renderNuevo(); },
+  nvArchivo: () => { go('#/nuevo'); NV.carga = 'excel'; setTimeout(() => $('fileX').click(), 50); },
   nvC: (el) => { NV.carga = el.dataset.v; if (NV.carga === 'excel') $('fileX').click(); else { NV.excel = null; renderNuevo(); } },
   nvCrear: () => crearProyecto(),
   zona: (el) => { ui.zona = el.dataset.z; ui.limit = 80; renderLista(); },
