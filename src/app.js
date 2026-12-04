@@ -89,12 +89,12 @@ const TODAS = CRIT.map((c) => c.k).concat(EXTRAS.map((x) => x[0]));
 const FMT_EXTRA = { recargas: ['recA', 'recP'], ph: ['ph'], altura: ['alt'] };
 const usa = (cid, k) => {
   const c = S.clientes.find((x) => x.id === cid); if (!c) return true;
-  if (c.formato) return FMT_EXTRA[k] ? c.formato.items.some((i) => FMT_EXTRA[k].includes(i.t)) : c.formato.items.some((i) => i.t === 'chk' && i.k === k);
+  if (c.formato) { if (FMT_EXTRA[k]) return c.formato.items.some((i) => FMT_EXTRA[k].includes(i.t)); if (c.formato.items.some((i) => i.t === 'chk')) return c.formato.items.some((i) => i.t === 'chk' && i.k === k); return true; }
   return !Array.isArray(c.criterios) || c.criterios.includes(k);
 };
 const critFmt = (it) => ({ k: it.k, l: it.l, o: it.o === 'sn' ? [['s', 'Sí'], ['n', 'No']] : [['b', 'Bueno'], ['m', 'Malo']], good: it.o === 'sn' ? 's' : 'b' });
 function registrarFormatos() { for (const c of S.clientes) if (c.formato) for (const it of c.formato.items) if (it.t === 'chk') CK[it.k] = critFmt(it); }
-const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato ? c.formato.items.filter((i) => i.t === 'chk').map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
+const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); const fc = c && c.formato ? c.formato.items.filter((i) => i.t === 'chk') : []; return fc.length ? fc.map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
 const optLabel = (k, v) => ((CK[k] || { o: [] }).o.find((o) => o[0] === v) || [, k === 'presion' && (v === 'baja' || v === 'alta') ? 'Mala' : ''])[1];
 // Frases que el cliente ya usa en su hoja 2 (columna Observaciones)
 const QUICK = ['Cambiar manómetro', 'PH ficticia', 'Cambiar manguera', 'Se cambió manómetro', 'Manguera cristalizada', 'Tarjeta de control no visible', 'Despresurizado', 'Descargado en bodega', 'Se cambió cincho plástico', 'Retirado para MYRE', 'Se sometió a MYRE', 'Pendiente de MYRE', 'Se efectuó MYRE', 'Requiere recarga'];
@@ -497,7 +497,7 @@ function renderReporte() {
         <div style="display:flex;flex-direction:column;gap:8px">${zonas.map((z) => `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="font-weight:600">${esc(zonaCorta(z.z))}</span><span class="muted">${z.d} / ${z.t}</span></div><div class="bar" style="height:6px"><i style="width:${(z.ok / z.t) * 100}%;background:var(--ok)"></i><i style="width:${(z.bad / z.t) * 100}%;background:var(--red)"></i></div></div>`).join('')}</div>
       </div>
       <div class="card"><h3>Descargar reporte</h3><p class="muted" style="margin:0 0 10px;font-size:12.5px">Sale en el formato de la hoja 2: Paso 1 y Paso 2, con las marcas en Bueno/Malo o Sí/No.</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn xl" data-act="xlsx" style="height:52px">⬇ Excel</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn xl" data-act="xlsx" style="height:52px">⬇ ${esWord(cliente(S.cid)) ? 'Word' : 'Excel'}</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
       <div class="card"><h3>Recarga por vencer (${porVencer.length})</h3>${porVencer.length ? porVencer.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1">${esc(e.area)}<br><span class="muted">${esc([e.marca, e.tipo, e.capacidad].join(' · '))}</span></span>${vencPill(e, S.rev[e.id])}</div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Ninguno vence este mes ni el siguiente.</p>'}</div>
       <div class="card"><h3>Hallazgos (${fallas.length})</h3>${fallas.length ? fallas.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1"><b>${esc(e.area)}</b><br><span class="muted">${esc(fallasDe(S.rev[e.id]).join(' · '))}${S.rev[e.id].obs ? ' — ' + esc(S.rev[e.id].obs) : ''}</span></span><b style="color:var(--red)">Corregir ›</b></div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Sin fallas registradas.</p>'}</div>
       ${v ? tarjetaResumen(v, c, ext, S.rev, true) : ''}
@@ -971,7 +971,7 @@ function renderACliente(cid) {
         <div class="tags">${stV}<span class="tg">${ICON.ext}${ext.length} extintores</span><span class="tg">${ICON.cal}${esc(frecTxt(c))}</span>${c.fijado ? `<span class="tg">${ICON.pinS}Fijado</span>` : ''}${c.creadoPor ? `<span class="tg">${ICON.users}Creado por ${esc(c.creadoPor)}</span>` : ''}</div></div></div>
       <div class="inline">
         ${S.aVisitas.length ? `<select class="sm" id="selV" aria-label="Visita">${S.aVisitas.map((x) => `<option value="${x.id}" ${x.id === S.aVid ? 'selected' : ''}>Visita ${fmtFecha(x.fecha)}${x.estado === 'en_curso' ? ' (en curso)' : ''}</option>`).join('')}</select>` : ''}
-        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button><button class="btn xl" data-act="xlsxA">⬇ Excel</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
+        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button><button class="btn xl" data-act="xlsxA">⬇ ${esWord(cliente(S.aCid)) ? 'Word' : 'Excel'}</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
       </div></div>
     ${v ? `<div class="kpis">
       ${kpiCard('live', 'g', 'Avance', pctT + ' %', '', barRes(r, 8))}
@@ -995,7 +995,7 @@ function renderACliente(cid) {
         <div><span class="lbl">${esc(encLabel(c))}</span>${F(v).enc ? `<img src="${F(v).enc}" alt="Firma encargado">` : '<div class="nofirma">Sin firma todavía</div>'}<b>${esc(F(v).encNombre || '—')}</b></div></div></div></div>
     </div></div>` : `<div class="emptyc">Este proyecto no tiene visitas todavía. Pulse <b>Iniciar visita de hoy</b> para empezar.</div>`}
     <div class="cols"><div class="main"><div class="card2">${hd('clock', 'v', 'Historial de visitas', S.aVisitas.length)}<div class="tbl"><table><thead><tr><th>Fecha</th><th>Técnicos</th><th>Resultado</th><th>Estado</th><th style="text-align:right;padding-right:18px">Reporte</th></tr></thead><tbody>
-      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> <button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">Excel</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
+      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> <button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">${esWord(cliente(x.cid)) ? 'Word' : 'Excel'}</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
     </tbody></table></div></div>
       <div class="card2">${hd('wrench', 'n', 'Extintores del proyecto', ext.length)}<div class="bd">
         <div class="inline" style="margin-bottom:10px"><input id="aExtQ" placeholder="Buscar por N°, área, marca, serie…" style="flex:1;min-width:160px;height:38px;border:1.5px solid #ddd;border-radius:10px;padding:0 10px"><button class="btn sm" data-act="aExtNuevo">+ Agregar</button><button class="btn sm" data-act="aExtExcel">⬇ Lista Excel</button><button class="btn sm" data-act="aExtImp">⬆ Cargar Excel</button></div>
@@ -1007,8 +1007,8 @@ function renderACliente(cid) {
       <label class="field">Frecuencia<select id="cF">${[['unica', 'Una vez'], ['mensual', 'Mensual'], ['semanal', 'Semanal']].map(([k, l]) => `<option value="${k}" ${c.frecuencia === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       ${c.frecuencia === 'semanal' ? `<label class="field">Día de visita<select id="cD">${DIAS.map((d, i) => `<option value="${i}" ${+c.dia === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
       <div class="lbl" style="margin:6px 0 2px">Formato del reporte</div>
-      ${c.formato ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">Este cliente usa su propio Excel. El técnico revisa: <b>${esc(c.formato.items.filter((i) => i.t === 'chk').map((i) => i.l).join(', '))}</b>.</div>` : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Usa el formato estándar de SOS FIRE (el de Decameron). Para que el reporte salga con las columnas de otro cliente, suba su Excel.</div>'}
-      <div class="inline" style="margin-bottom:12px"><button class="btn sm" data-act="fmtSubir">⬆ ${c.formato ? 'Cambiar Excel del cliente' : 'Subir Excel del cliente'}</button>${c.formato ? '<button class="btn sm ghost" data-act="fmtQuitar">Volver al formato estándar</button>' : ''}</div>
+      ${c.formato ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esWord(c) ? 'Este cliente usa su propio Word: el reporte sale con su portada, su tabla llena y los hallazgos de la visita.' : 'Este cliente usa su propio Excel.'} El técnico revisa: <b>${esc(critDe(c.id).map((i) => i.l).join(', '))}</b>.</div>` : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Usa el formato estándar de SOS FIRE (el de Decameron). Para que el reporte salga con el formato de otro cliente, suba su Excel o su Word.</div>'}
+      <div class="inline" style="margin-bottom:12px"><button class="btn sm" data-act="fmtSubir">⬆ ${c.formato ? 'Cambiar formato del cliente' : 'Subir formato del cliente (Excel o Word)'}</button>${c.formato ? '<button class="btn sm ghost" data-act="fmtQuitar">Volver al formato estándar</button>' : ''}</div>
       <div class="inline"><button class="btn sm pri" data-act="guardarCliente">Guardar cambios</button><button class="btn sm" data-act="fijar" data-id="${c.id}">${c.fijado ? 'Quitar de fijados' : 'Fijar arriba'}</button>
       ${v && v.estado === 'en_curso' ? '<button class="btn sm" data-act="terminarA">Terminar visita</button>' : v ? '<button class="btn sm" data-act="reabrirA">Reabrir visita</button>' : ''}</div>
       <div class="inline" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${v ? '<button class="btn sm" data-act="borrarVisitaA" style="color:#C90012">Borrar esta visita</button>' : ''}<button class="btn sm" data-act="borrarClienteA" style="color:#C90012">Eliminar proyecto</button></div>
@@ -1174,7 +1174,7 @@ async function exportXlsxFmt({ c, v, ext, rev }) {
       else if (it.t === 'recP') { const x = rv.recProx || e.recProx || ''; put(it.c, x, ['vencida', 'pronto'].includes(venc(x))); }
       else if (it.t === 'ph') put(it.c, esCO2(e.tipo) ? (rv.ph || e.ph || '') : rv.t && !rv.sit ? 'n/a' : '', esCO2(e.tipo) && phVencido(rv.ph || e.ph));
       else if (it.t === 'alt') { const a = altNum(rv.altura || e.altura); if (a != null) put(it.c, a.toFixed(2), a > ALT_MAX); }
-      else if (it.t === 'obs') { put(it.c, obsReporte(e, rv)); const mg = merges.find(([l]) => l === it.c); let an = 0; for (let k = it.c; k <= (mg ? mg[1] : it.c); k++) an += ws.getColumn(k).width || 8; obsCelda(ws, ws.getCell(rn, it.c), rn, an, h); }
+      else if (it.t === 'obs') { put(it.c, fmtSinChk(c) ? obsWord(e, rv, false) : obsReporte(e, rv)); const mg = merges.find(([l]) => l === it.c); let an = 0; for (let k = it.c; k <= (mg ? mg[1] : it.c); k++) an += ws.getColumn(k).width || 8; obsCelda(ws, ws.getCell(rn, it.c), rn, an, h); }
       else if (it.t === 'chk') {
         const val = cc[it.k]; if (!val) continue; const cr = CK[it.k]; const bad = !esBueno(cr, val);
         if (it.cb) put(cr.o[0][0] === val ? it.cb : it.cm, '✓', bad); else put(it.c, (cr.o.find((o) => o[0] === val) || [, ''])[1], bad);
@@ -1190,23 +1190,230 @@ async function exportXlsxFmt({ c, v, ext, rev }) {
   descargar(nombreArchivo(c, v, 'xlsx'), new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
 
+/* ---------- Formato del cliente en Word (.docx) ---------- */
+// Se lee la tabla de inventario del Word, el administrador confirma las columnas y el reporte sale en ese mismo Word:
+// portada, carta, tabla llena, hallazgos generados de la visita y firma.
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const MES3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const wHijos = (el, nombre) => Array.from(el.childNodes).filter((n) => n.nodeType === 1 && n.namespaceURI === W_NS && n.localName === nombre);
+const wTodos = (el, nombre) => Array.from(el.getElementsByTagNameNS(W_NS, nombre));
+const wPadre = (n, nombre) => { let a = n.parentNode; while (a && !(a.nodeType === 1 && a.namespaceURI === W_NS && a.localName === nombre)) a = a.parentNode; return a; };
+// Textos de un párrafo, sin los de cuadros de texto que lleve adentro
+const wTextosP = (p) => wTodos(p, 't').filter((t) => wPadre(t, 'p') === p);
+const wTextoP = (p) => wTextosP(p).map((t) => t.textContent).join('');
+const wTextoCelda = (tc) => wHijos(tc, 'p').map(wTextoP).join(' ').replace(/\s+/g, ' ').trim();
+const wTablasTop = (body) => wTodos(body, 'tbl').filter((t) => !wPadre(t, 'tbl'));
+// "MAY-26" → "05/2026"; "05/2026" queda igual
+function fechaDocAMMAA(s) {
+  const t = String(s || '').trim(); if (/^\d{2}\/\d{4}$/.test(t)) return t;
+  const m = norm(t).match(/^([a-z]{3,4})\.?[\s\-/]*(\d{2}|\d{4})$/); if (!m) return '';
+  const busca = (k) => (k === 'set' ? 8 : MES3.findIndex((x) => norm(x) === k)); let i = busca(m[1].slice(0, 3)); if (i < 0) i = busca(m[1].slice(-3)); // tolera errores como "JJUL"
+  if (i < 0) return ''; const y = m[2].length === 2 ? 2000 + +m[2] : +m[2];
+  return `${String(i + 1).padStart(2, '0')}/${y}`;
+}
+const fechaAMMAADoc = (s, estilo) => { const m = String(s || '').match(/^(\d{2})\/(\d{4})$/); if (!m || estilo !== 'mmm-yy') return s || ''; return `${MES3[+m[1] - 1]}-${m[2].slice(2)}`; };
+const comoMayus = (orig, nuevo) => (orig === orig.toUpperCase() ? nuevo.toUpperCase() : orig[0] === orig[0].toUpperCase() ? nuevo[0].toUpperCase() + nuevo.slice(1) : nuevo);
+// Reemplaza dentro de un párrafo aunque Word haya partido el texto en varios pedazos, sin perder el formato
+function wReemplazar(p, re, fn) {
+  const ts = wTextosP(p); if (!ts.length) return false;
+  const vals = ts.map((t) => t.textContent); const starts = []; let o = 0; for (const v of vals) { starts.push(o); o += v.length; }
+  const ms = [...vals.join('').matchAll(re)]; if (!ms.length) return false;
+  for (const m of ms.reverse()) {
+    const s = m.index, e = s + m[0].length, rep = fn(...m);
+    let si = 0; for (let i = 0; i < ts.length; i++) if (starts[i] <= s && (vals[i].length || i === ts.length - 1)) si = i;
+    let ei = si; for (let i = si; i < ts.length; i++) if (starts[i] < e) ei = i;
+    if (si === ei) vals[si] = vals[si].slice(0, s - starts[si]) + rep + vals[si].slice(e - starts[si]);
+    else { vals[si] = vals[si].slice(0, s - starts[si]) + rep; for (let i = si + 1; i < ei; i++) vals[i] = ''; vals[ei] = vals[ei].slice(e - starts[ei]); }
+  }
+  ts.forEach((t, i) => { if (t.textContent !== vals[i]) { t.textContent = vals[i]; t.setAttribute('xml:space', 'preserve'); } });
+  return true;
+}
+// Propiedades de texto de Word en el orden que exige el formato
+const RPR_ORDEN = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'];
+function wRPr(doc, rPr, nombre, val) {
+  for (const x of wHijos(rPr, nombre)) rPr.removeChild(x);
+  const el = doc.createElementNS(W_NS, 'w:' + nombre); if (val != null) el.setAttributeNS(W_NS, 'w:val', val);
+  const k = RPR_ORDEN.indexOf(nombre); const sig = Array.from(rPr.childNodes).find((n) => n.nodeType === 1 && RPR_ORDEN.indexOf(n.localName) > k);
+  rPr.insertBefore(el, sig || null);
+}
+function wRun(doc, texto, rPrBase, { b, rojo } = {}) {
+  const r = doc.createElementNS(W_NS, 'w:r'); const rPr = rPrBase ? rPrBase.cloneNode(true) : doc.createElementNS(W_NS, 'w:rPr');
+  if (b) { wRPr(doc, rPr, 'b'); wRPr(doc, rPr, 'bCs'); }
+  if (rojo) wRPr(doc, rPr, 'color', 'C90012');
+  if (rPr.childNodes.length) r.appendChild(rPr);
+  const t = doc.createElementNS(W_NS, 'w:t'); t.setAttribute('xml:space', 'preserve'); t.textContent = texto; r.appendChild(t); return r;
+}
+function wSetCelda(doc, tc, texto, rPrCol, bad) {
+  let ps = wHijos(tc, 'p'); if (!ps.length) { const p = doc.createElementNS(W_NS, 'w:p'); tc.appendChild(p); ps = [p]; }
+  const p = ps[0]; ps.slice(1).forEach((x) => tc.removeChild(x));
+  const runs = wTodos(p, 'r').filter((r) => wPadre(r, 'p') === p);
+  const rPr = (runs[0] && wHijos(runs[0], 'rPr')[0]) || rPrCol || null;
+  runs.forEach((r) => r.parentNode.removeChild(r));
+  if (texto !== '' && texto != null) p.appendChild(wRun(doc, String(texto), rPr, { b: bad, rojo: bad }));
+}
+const REG_DOCX = [[/^(#|n[°ºo.]?|no\.?|item|id)$/, 'n'], [/^agente|agente extintor|tipo de agente/, 'tipo'], [/^id\b|^cod/, 'num'], [/^obs/, 'obs'], [/prox/, 'recP'], [/recarga|ultima recarga/, 'recA'], [/^ph/, 'ph']];
+// Lee el Word del cliente: busca la tabla de inventario y arma la lista de columnas
+async function parsearDocx(buf) {
+  const zip = await JSZip.loadAsync(buf); const f = zip.file('word/document.xml'); if (!f) return null;
+  const doc = new DOMParser().parseFromString(await f.async('string'), 'application/xml'); const body = wTodos(doc, 'body')[0];
+  const tablas = wTablasTop(body); let best = null;
+  tablas.forEach((tb, ti) => {
+    const filas = wHijos(tb, 'tr');
+    for (let hr = 0; hr < Math.min(3, filas.length); hr++) {
+      const tit = wHijos(filas[hr], 'tc').map(wTextoCelda); const sc = tit.filter((t) => clasificaCol(t) || REG_DOCX.some(([re]) => re.test(norm(t)))).length;
+      if (sc >= 3 && (!best || sc > best.sc || (sc === best.sc && filas.length > best.filas.length))) best = { ti, hr, tit, sc, filas };
+    }
+  });
+  if (!best) return null;
+  let yaN = false;
+  const items = best.tit.map((l, i) => {
+    const n = norm(l); let t = null;
+    if (/^(#|n[°ºo.]?|no\.?|item|id)$/.test(n) && !yaN) { t = 'n'; yaN = true; }
+    else { for (const [re, k] of REG_DOCX.slice(1)) if (re.test(n)) { t = k; break; } if (!t) t = clasificaCol(l) || 'skip'; if (t === 'n') { if (yaN) t = 'num'; else yaN = true; } }
+    return { t, l, c: i + 1 };
+  });
+  // Filas de datos; una fila con una sola celda (por ejemplo "CD ANEXO (BODEGA 1)") es el título de una zona
+  const datos = []; let zona = '', zr = -1, pr = -1;
+  best.filas.forEach((tr, i) => {
+    if (i <= best.hr) return; const cel = wHijos(tr, 'tc').map(wTextoCelda); if (!cel.some(Boolean)) return;
+    if (cel.length < Math.max(3, best.tit.length / 2)) { zona = cel.filter(Boolean).join(' '); if (zr < 0) zr = i; return; }
+    if (pr < 0) pr = i; cel.zona = zona; datos.push(cel);
+  });
+  const col = (k) => { const it = items.find((x) => x.t === k); return it ? datos.map((r) => r[it.c - 1] || '').filter(Boolean) : []; };
+  const fechas = col('recA').concat(col('recP')); const obs = col('obs');
+  const estilo = fechas.length && fechas.filter((x) => /^[A-Za-zÁÉÍÓÚáéíóú]{3,4}\.?[-\s/]\d{2}$/.test(x)).length >= fechas.length / 2 ? 'mmm-yy' : 'mm/aaaa';
+  const mayus = obs.length >= 3 && obs.every((x) => x === x.toUpperCase());
+  return { tipo: 'docx', ti: best.ti, hr: best.hr, zr, pr: pr < 0 ? best.hr + 1 : pr, cmax: best.tit.length, items, estilo, mayus, nFilas: datos.length, datos };
+}
+// Inventario a partir de las filas del Word (para no capturarlo a mano)
+function extintoresDeDocx(fm) {
+  const get = (r, k) => { const it = fm.items.find((x) => x.t === k); return it ? String(r[it.c - 1] || '').trim() : ''; };
+  return fm.datos.map((r, i) => {
+    const n = get(r, 'n'); const tipo = get(r, 'tipo').toUpperCase().replace(/C0?2|CO2/, 'CO₂');
+    return { n: /^\d+$/.test(n) ? +n : i + 1, zona: get(r, 'zona') || r.zona || '', area: get(r, 'area'), marca: get(r, 'marca'), tipo, capacidad: get(r, 'cap'), serie: get(r, 'serie'), numero: get(r, 'num'),
+      recAnt: fechaDocAMMAA(get(r, 'recA')), recProx: fechaDocAMMAA(get(r, 'recP')), ph: fechaDocAMMAA(get(r, 'ph')) };
+  }).filter((e) => e.area || e.marca || e.tipo);
+}
+// Observación de cada extintor en el Word: lo que esté malo, las notas del técnico, o "En estado óptimo"
+function obsWord(e, rv, mayus) {
+  const malos = Object.entries((rv && rv.c) || {}).filter(([k, v]) => CK[k] && v && !esBueno(CK[k], v)).map(([k, v]) => `${CK[k].l}: ${optLabel(k, v)}`);
+  let t = [...malos, obsReporte(e, rv)].filter(Boolean).join(' / ');
+  if (!t && rv && rv.t && ['ok', 'part'].includes(estado(rv))) t = 'En estado óptimo';
+  return mayus ? t.toUpperCase() : t;
+}
+// Formatos sin revisiones propias (como un Word): el técnico usa las revisiones estándar y lo malo sale en Observaciones
+const fmtSinChk = (c) => !!(c && c.formato && !c.formato.items.some((i) => i.t === 'chk'));
+const esWord = (c) => !!(c && c.formato && c.formato.tipo === 'docx');
+
+async function exportDocx({ c, v, ext, rev }) {
+  const f = c.formato; const zip = await JSZip.loadAsync(b64ToBuf(c.formatoTpl));
+  const xml = await zip.file('word/document.xml').async('string'); const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const body = wTodos(doc, 'body')[0]; const tabla = wTablasTop(body)[f.ti]; if (!tabla) throw new Error('No encontré la tabla en el Word del cliente');
+  const lista = ordenReporte(ext); const [vy, vm, vd] = String(v.fecha).split('-').map(Number); const mesN = MESES[vm - 1];
+  // 1) Tabla: se deja el encabezado, se usa la primera fila como modelo y se llena una fila por extintor
+  const filas = wHijos(tabla, 'tr'); const proto = filas[f.pr != null ? f.pr : f.hr + 1] || filas[f.hr]; const protoZona = f.zr >= 0 ? filas[f.zr] : null; let zonaAct = null;
+  const rPrCol = []; filas.slice(f.hr + 1).forEach((tr) => wHijos(tr, 'tc').forEach((tc, i) => { if (!rPrCol[i]) { const r = wTodos(tc, 'r')[0]; const rp = r && wHijos(r, 'rPr')[0]; if (rp) rPrCol[i] = rp.cloneNode(true); } }));
+  filas.slice(f.hr + 1).forEach((tr) => tabla.removeChild(tr));
+  for (const e of lista) {
+    if (protoZona && (e.zona || '') !== zonaAct) { // título de zona como en el Word del cliente
+      zonaAct = e.zona || '';
+      if (zonaAct) { const tz = protoZona.cloneNode(true); const tcz = wHijos(tz, 'tc'); const rz = wTodos(protoZona, 'r')[0]; wSetCelda(doc, tcz[0], zonaAct, rz && wHijos(rz, 'rPr')[0], false); tcz.slice(1).forEach((x) => wSetCelda(doc, x, '', null, false)); tabla.appendChild(tz); }
+    }
+    const rv = rev[e.id] || {}; const tr = proto.cloneNode(true);
+    wTodos(tr, 'trHeight').forEach((h) => { if (h.getAttributeNS(W_NS, 'hRule') === 'exact') h.setAttributeNS(W_NS, 'w:hRule', 'atLeast'); });
+    const tcs = wHijos(tr, 'tc');
+    for (const it of f.items) {
+      const tc = tcs[it.c - 1]; if (!tc) continue; let val = '', bad = false;
+      switch (it.t) {
+        case 'n': val = e.n; break; case 'zona': val = zonaCorta(e.zona); break; case 'area': val = e.area; break; case 'marca': val = e.marca; break;
+        case 'tipo': val = esCO2(e.tipo) ? 'CO2' : e.tipo; break; case 'cap': val = e.capacidad; break; case 'serie': val = e.serie; break; case 'num': val = e.numero; break;
+        case 'recA': val = fechaAMMAADoc(rv.recAnt || e.recAnt || '', f.estilo); break;
+        case 'recP': { const x = rv.recProx || e.recProx || ''; val = fechaAMMAADoc(x, f.estilo); bad = ['vencida', 'pronto'].includes(venc(x)); break; }
+        case 'ph': { const x = rv.ph || e.ph || ''; val = esCO2(e.tipo) ? fechaAMMAADoc(x, f.estilo) : ''; bad = esCO2(e.tipo) && phVencido(x); break; }
+        case 'alt': { const a = altNum(rv.altura || e.altura); if (a != null) { val = a.toFixed(2); bad = a > ALT_MAX; } break; }
+        case 'obs': val = obsWord(e, rv, f.mayus); bad = estado(rv) === 'bad'; break;
+        case 'chk': { const cc = rv.c || {}; if (cc[it.k]) { val = optLabel(it.k, cc[it.k]); bad = !esBueno(CK[it.k], cc[it.k]); } break; }
+        default: continue;
+      }
+      wSetCelda(doc, tc, val == null ? '' : String(val), rPrCol[it.c - 1], bad);
+    }
+    tabla.appendChild(tr);
+  }
+  // 2) Fechas, mes y cantidad de equipos antes de la tabla (portada, carta) y en los encabezados
+  const reDia = /(\d{1,2})(\s+de\s+)(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(\s+(?:de|del)\s+)(\d{4})/gi;
+  const reMes = /(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)((?:\s+de)?\s+)(\d{4})/gi;
+  const reCnt = f.nFilas ? new RegExp(`\\b${f.nFilas}(\\s+)(registros|equipos|extintores|unidades)`, 'gi') : null;
+  const fechas = (p) => { wReemplazar(p, reDia, (m, d, a, mes, b) => `${vd}${a}${comoMayus(mes, mesN)}${b}${vy}`); wReemplazar(p, reMes, (m, mes, a) => `${comoMayus(mes, mesN)}${a}${vy}`); if (reCnt) wReemplazar(p, reCnt, (m, a, b) => `${lista.length}${a}${b}`); };
+  const hijos = Array.from(body.childNodes).filter((n) => n.nodeType === 1); const iTabla = hijos.indexOf(tabla);
+  hijos.slice(0, iTabla).forEach((el) => { (el.localName === 'p' ? [el] : []).concat(wTodos(el, 'p')).forEach(fechas); });
+  // 3) Hallazgos: lo que había después de la tabla hasta el cierre ("Agradecemos…") se escribe de nuevo con lo de esta visita
+  const iFin = hijos.findIndex((el, i) => i > iTabla && el.localName === 'p' && /agradece|agradecemos|atentamente|esperamos poder servirles/i.test(wTextoP(el)));
+  if (iFin > 0) {
+    let iIni = iTabla + 1;
+    while (iIni < iFin && hijos[iIni].localName === 'p' && !wTextoP(hijos[iIni]).trim() && !wTodos(hijos[iIni], 'drawing').length) iIni++;
+    if (iIni < iFin && hijos[iIni].localName === 'p' && wTodos(hijos[iIni], 'drawing').length) { iIni++; while (iIni < iFin && hijos[iIni].localName === 'p' && !wTextoP(hijos[iIni]).trim() && !wTodos(hijos[iIni], 'drawing').length) iIni++; } // título del apartado (imagen) y su espacio se conservan
+    const fin = hijos[iFin]; const pPr0 = wHijos(fin, 'pPr')[0]; const r0 = wTodos(fin, 'r').find((r) => wPadre(r, 'p') === fin); const rPr0 = r0 && wHijos(r0, 'rPr')[0];
+    for (const el of hijos.slice(iIni, iFin)) {
+      const sect = el.localName === 'p' && wTodos(el, 'sectPr').length;
+      if (sect) Array.from(el.childNodes).forEach((n) => { if (!(n.nodeType === 1 && n.localName === 'pPr')) el.removeChild(n); }); // el salto de sección se respeta
+      else body.removeChild(el);
+    }
+    const mkP = (partes) => { const p = doc.createElementNS(W_NS, 'w:p'); if (pPr0) { const pp = pPr0.cloneNode(true); wTodos(pp, 'sectPr').concat(wTodos(pp, 'numPr')).forEach((x) => x.parentNode.removeChild(x)); p.appendChild(pp); } partes.forEach((x) => p.appendChild(wRun(doc, x.t, rPr0, x))); body.insertBefore(p, fin); };
+    mkP(partesNegrita(textoResumen({ c, v, ext, rev })));
+    const conObs = lista.filter((e) => { const rv = rev[e.id]; if (!rv || !rv.t) return false; const o = norm(obsWord(e, rv, false)); return estado(rv) === 'bad' || (o && o !== 'en estado optimo'); });
+    if (conObs.length) {
+      mkP([{ t: 'Equipos con condiciones particulares', b: true }]);
+      for (const e of conObs) {
+        const rv = rev[e.id]; const id = e.numero || String(e.n).padStart(2, '0');
+        mkP([{ t: `ID ${id} – ${[esCO2(e.tipo) ? 'CO₂' : e.tipo, e.capacidad ? e.capacidad + ' lb' : '', e.marca].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' – $1')}`, b: true }]);
+        const rA = rv.recAnt || e.recAnt, rP = rv.recProx || e.recProx;
+        mkP([{ t: 'Ubicación: ', b: true }, { t: `${e.area || '—'}${rA ? ` · Recarga: ${fechaAMMAADoc(rA, f.estilo)}` : ''}${rP ? ` · Próxima recarga: ${fechaAMMAADoc(rP, f.estilo)}` : ''}` }]);
+        mkP([{ t: 'Observación: ', b: true }, { t: obsWord(e, rv, false) }]);
+      }
+    } else mkP([{ t: 'No se identificaron equipos con condiciones particulares durante esta inspección.' }]);
+    const venceYa = lista.filter((e) => ['vencida', 'pronto'].includes(venc((rev[e.id] || {}).recProx || e.recProx)));
+    if (venceYa.length) {
+      mkP([{ t: 'Recargas vencidas o que vencen este mes', b: true }]);
+      mkP([{ t: venceYa.map((e) => `ID ${e.numero || String(e.n).padStart(2, '0')} (${fechaAMMAADoc((rev[e.id] || {}).recProx || e.recProx, f.estilo)})`).join(', ') + '.', rojo: true }]);
+    }
+  }
+  zip.file('word/document.xml', new XMLSerializer().serializeToString(doc));
+  // Encabezados (por si el mes va ahí)
+  for (const nombre of Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n))) {
+    const hd = new DOMParser().parseFromString(await zip.file(nombre).async('string'), 'application/xml'); wTodos(hd, 'p').forEach(fechas);
+    zip.file(nombre, new XMLSerializer().serializeToString(hd));
+  }
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  descargar(nombreArchivo(c, v, 'docx'), blob);
+}
+
 // Subir el Excel de un cliente (solo administrador): se leen sus columnas y se confirman
 async function subirFormato(file) {
   if (!file) return; const c = cliente(S.aCid); if (!c) return;
   try {
-    const buf = await file.arrayBuffer(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const ws = wb.worksheets[0];
-    const fm = ws && parsearPlantilla(ws);
-    if (!fm) return toast('No pude ubicar los títulos de las columnas. Revise que el Excel tenga una fila con Zona, Área, Marca, Tipo, etc.');
+    const buf = await file.arrayBuffer(); const word = /\.docx$/i.test(file.name);
+    let fm = null;
+    if (word) fm = await parsearDocx(buf);
+    else { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const ws = wb.worksheets[0]; fm = ws && parsearPlantilla(ws); }
+    if (!fm) return toast(word ? 'No encontré en el Word una tabla con títulos como Agente, Marca, Ubicación, Recarga.' : 'No pude ubicar los títulos de las columnas. Revise que el Excel tenga una fila con Zona, Área, Marca, Tipo, etc.');
+    const datos = fm.datos; delete fm.datos;
     const ok = await confirmarColumnas(fm); if (!ok) return;
-    if (!ok.items.some((i) => i.t === 'chk')) return toast('Marque al menos una columna como "Revisión del técnico"');
+    if (!word && !ok.items.some((i) => i.t === 'chk')) return toast('Marque al menos una columna como "Revisión del técnico"');
     ok.items.filter((i) => i.t === 'chk').forEach((i, n) => { i.k = 'x' + c.id.slice(0, 4) + n; });
     let bin = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); const b64 = btoa(bin);
-    if (b64.length > 900000) return toast('El Excel es muy pesado (quite imágenes grandes) y no cabe en la base de datos');
-    await Cloud.updateCliente(c.id, { formato: ok, formatoTpl: b64 }); toast('Formato guardado. El reporte saldrá con las columnas de este Excel');
+    if (b64.length > 900000) return toast(`El ${word ? 'Word' : 'Excel'} es muy pesado (quite imágenes grandes) y no cabe en la base de datos`);
+    await Cloud.updateCliente(c.id, { formato: ok, formatoTpl: b64 }); toast(word ? 'Formato guardado. El reporte saldrá en este mismo Word' : 'Formato guardado. El reporte saldrá con las columnas de este Excel');
+    // Si el cliente todavía no tiene inventario, se carga desde la tabla del Word
+    const yaTiene = S.aCid === c.id ? S.aExt.filter((e) => !e.baja).length : 0;
+    const nuevos = word && !yaTiene ? extintoresDeDocx({ ...ok, datos }) : [];
+    if (nuevos.length && (await ask('Cargar inventario', `El Word trae ${nuevos.length} extintores (agente, marca, ubicación y fechas de recarga). ¿Los cargo como inventario de ${c.nombre}? Así no hay que capturarlos a mano.`, 'Sí, cargarlos'))) {
+      await Cloud.addExtintores(c.id, nuevos); toast(`${nuevos.length} extintores cargados desde el Word`);
+    }
   } catch (e) { console.error(e); toast('No pude leer ese Excel: ' + (e.message || e)); }
 }
 
 async function exportXlsx({ c, v, ext, rev }) {
+  if (esWord(c) && c.formatoTpl) return exportDocx({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
   const ws = wb.worksheets[0];
@@ -1282,7 +1489,7 @@ async function exportPdf({ c, v, ext, rev }) {
     const its = c.formato.items.filter((i) => i.t !== 'skip'); const lista = ordenReporte(ext);
     const val = (it, e, rv) => { const cc = rv.c || {};
       switch (it.t) { case 'n': return e.n; case 'zona': return zonaCorta(e.zona); case 'area': return e.area; case 'marca': return e.marca; case 'tipo': return e.tipo; case 'cap': return e.capacidad; case 'serie': return e.serie; case 'num': return e.numero;
-        case 'recA': return rv.recAnt || e.recAnt || ''; case 'recP': return rv.recProx || e.recProx || ''; case 'ph': return esCO2(e.tipo) ? (rv.ph || e.ph || '') : rv.t && !rv.sit ? 'n/a' : ''; case 'alt': return altTxt(rv.altura || e.altura); case 'obs': return obsReporte(e, rv);
+        case 'recA': return rv.recAnt || e.recAnt || ''; case 'recP': return rv.recProx || e.recProx || ''; case 'ph': return esCO2(e.tipo) ? (rv.ph || e.ph || '') : rv.t && !rv.sit ? 'n/a' : ''; case 'alt': return altTxt(rv.altura || e.altura); case 'obs': return fmtSinChk(c) ? obsWord(e, rv, false) : obsReporte(e, rv);
         case 'chk': return cc[it.k] ? ((CK[it.k].o.find((o) => o[0] === cc[it.k]) || [, ''])[1]) : ''; default: return ''; } };
     doc.autoTable({ startY: 26, margin: { left: M, right: M, top: 26, bottom: 12 }, theme: 'grid', head: [its.map((i) => i.l)],
       body: limpia(lista.map((e) => its.map((it) => val(it, e, rev[e.id] || {})))),
@@ -1443,7 +1650,7 @@ const ACT = {
     ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4E90' } }; ws.views = [{ state: 'frozen', ySplit: 1 }];
     const buf = await wb.xlsx.writeBuffer(); descargar(`Extintores_${(c ? c.nombre : 'proyecto').replace(/\s+/g, '_')}.xlsx`, new Blob([buf], { type: 'application/octet-stream' }));
   },
-  aExtImp: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx'; i.onchange = () => importarExtintores(i.files[0]); i.click(); },
+  aExtImp: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.docx'; i.onchange = () => importarExtintores(i.files[0]); i.click(); },
   fmtSubir: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx'; i.onchange = () => subirFormato(i.files[0]); i.click(); },
   fmtQuitar: async () => { if (!(await ask('Volver al formato estándar', 'El reporte volverá a salir con el formato de SOS FIRE. Las revisiones ya hechas no se pierden.', 'Volver'))) return; Cloud.updateCliente(S.aCid, { formato: Cloud.deleteField(), formatoTpl: Cloud.deleteField() }).then(() => toast('Formato estándar')).catch(cloudError); },
   borrarVisitaA: async () => {

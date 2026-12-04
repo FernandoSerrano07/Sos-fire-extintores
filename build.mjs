@@ -32,6 +32,7 @@ const noScriptEnd = (s) => s.replace(/<\/script/gi, '<\\/script');
 let html = read('src/app.html');
 const reemplazos = {
   '/*LIB_EXCELJS*/': lib('exceljs/dist/exceljs.min.js'),
+  '/*LIB_JSZIP*/': lib('jszip/dist/jszip.min.js'),
   '/*LIB_JSPDF*/': lib('jspdf/dist/jspdf.umd.min.js'),
   '/*LIB_AUTOTABLE*/': lib('jspdf-autotable/dist/jspdf.plugin.autotable.min.js'),
   '/*LIB_CLOUD*/': noScriptEnd(cloud),

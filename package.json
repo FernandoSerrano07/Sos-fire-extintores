@@ -8,12 +8,15 @@
     "build": "node build.mjs",
     "start": "npx --yes serve dist -l 3000"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "esbuild": "0.28.2",
     "exceljs": "4.4.0",
     "firebase": "12.19.0",
     "jspdf": "2.5.1",
-    "jspdf-autotable": "3.8.2"
+    "jspdf-autotable": "3.8.2",
+    "jszip": "3.10.2"
   }
 }
