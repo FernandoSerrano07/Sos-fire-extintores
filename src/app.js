@@ -89,12 +89,12 @@ const TODAS = CRIT.map((c) => c.k).concat(EXTRAS.map((x) => x[0]));
 const FMT_EXTRA = { recargas: ['recA', 'recP'], ph: ['ph'], altura: ['alt'] };
 const usa = (cid, k) => {
   const c = S.clientes.find((x) => x.id === cid); if (!c) return true;
-  if (c.formato) { if (FMT_EXTRA[k]) return c.formato.items.some((i) => FMT_EXTRA[k].includes(i.t)); if (c.formato.items.some((i) => i.t === 'chk')) return c.formato.items.some((i) => i.t === 'chk' && i.k === k); return true; }
+  if (c.formato) { if (FMT_EXTRA[k]) return c.formato.items.some((i) => FMT_EXTRA[k].includes(i.t)); return c.formato.items.some((i) => i.t === 'chk' && i.k === k); }
   return !Array.isArray(c.criterios) || c.criterios.includes(k);
 };
 const critFmt = (it) => ({ k: it.k, l: it.l, o: it.o === 'sn' ? [['s', 'Sí'], ['n', 'No']] : [['b', 'Bueno'], ['m', 'Malo']], good: it.o === 'sn' ? 's' : 'b' });
 function registrarFormatos() { for (const c of S.clientes) if (c.formato) for (const it of c.formato.items) if (it.t === 'chk') CK[it.k] = critFmt(it); }
-const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); const fc = c && c.formato ? c.formato.items.filter((i) => i.t === 'chk') : []; return fc.length ? fc.map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
+const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato ? c.formato.items.filter((i) => i.t === 'chk').map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
 const optLabel = (k, v) => ((CK[k] || { o: [] }).o.find((o) => o[0] === v) || [, k === 'presion' && (v === 'baja' || v === 'alta') ? 'Mala' : ''])[1];
 // Frases que el cliente ya usa en su hoja 2 (columna Observaciones)
 const QUICK = ['Cambiar manómetro', 'PH ficticia', 'Cambiar manguera', 'Se cambió manómetro', 'Manguera cristalizada', 'Tarjeta de control no visible', 'Despresurizado', 'Descargado en bodega', 'Se cambió cincho plástico', 'Retirado para MYRE', 'Se sometió a MYRE', 'Pendiente de MYRE', 'Se efectuó MYRE', 'Requiere recarga'];
@@ -115,10 +115,13 @@ const phVencido = (ph) => { const m = String(ph || '').match(/^(\d{1,2})\/(\d{4}
 const obsReporte = (e, r) => [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : ''].filter(Boolean).join(' / ');
 const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 
+const obsHallazgo = (o) => { const t = norm(String(o || '').replace(/;/g, ' ')); return !!t && !/^(en )?(estado )?optimo$|^ok$|^bien$|^todo bien$|^recargado$/.test(t); };
 function estado(rev) {
   if (!rev) return 'pend';
   if (rev.sit === 'noenc') return 'bad';
   if (rev.sit) return 'esp';
+  // Formatos sin revisiones (como el Word de McCormick): revisado = guardado; con observación = hallazgo
+  if (Array.isArray(rev.ck) && !rev.ck.length) return !rev.t ? 'pend' : obsHallazgo(rev.obs) ? 'bad' : 'ok';
   if (!rev.c) return 'pend';
   const KS = rev.ck ? rev.ck.map((k) => CK[k]).filter(Boolean) : CRIT;
   const vals = KS.map((c) => rev.c[c.k]);
@@ -127,7 +130,7 @@ function estado(rev) {
   if (vals.some((v) => !v)) return 'part';
   return 'ok';
 }
-const fallasDe = (rev) => (rev && rev.sit === 'noenc' ? ['No se encontró'] : []).concat(Object.values(CK).filter((c) => rev && rev.c && rev.c[c.k] && !esBueno(c, rev.c[c.k])).map((c) => `${c.l.replace(' del manómetro', '').replace(' de uso', '')}: ${optLabel(c.k, rev.c[c.k])}`));
+const fallasDe = (rev) => (rev && rev.sit === 'noenc' ? ['No se encontró'] : []).concat(rev && Array.isArray(rev.ck) && !rev.ck.length && obsHallazgo(rev.obs) ? [rev.obs] : []).concat(Object.values(CK).filter((c) => rev && rev.c && rev.c[c.k] && !esBueno(c, rev.c[c.k])).map((c) => `${c.l.replace(' del manómetro', '').replace(' de uso', '')}: ${optLabel(c.k, rev.c[c.k])}`));
 // Recarga "MM/AAAA": vencida, por vencer (solo el mes en curso) o al día.
 // Los del mes siguiente quedan normales para no confundir al hacer órdenes de compra.
 function venc(mmaaaa) {
@@ -638,6 +641,7 @@ function abrirFicha(eid) {
 // ¿La ficha sigue como estaba al abrirla? (para no guardar revisiones vacías)
 function fichaVacia() {
   const e = extDe(ed.eid) || {}; const r = S.rev[ed.eid];
+  if (!critDe(S.cid).length) return false; // sin revisiones: guardar = revisado
   const sinCrit = critDe(S.cid).every((c) => !ed.c[c.k] || (c.k === 'presion' && ed.presionAuto && ed.c.presion === 'na'));
   return !ed.sit && sinCrit && !ed.obs.trim() && (ed.altura || '') === ((r && r.altura) || e.altura || '') && ed.soporte === sopDe(e, r) && !r;
 }
@@ -658,7 +662,7 @@ function pintarFicha() {
     <div class="lbl">Situación del extintor</div>
     <div class="seg sit">${SIT.map(([v, l]) => `<button data-act="sit" data-v="${v}" class="${ed.sit === v ? (v === '' ? 'g' : v === 'noenc' ? 'b' : 'w') : ''}">${l}</button>`).join('')}</div>
     ${ed.sit ? `<div class="editbar" style="margin-top:10px">${ed.sit === 'noenc' ? 'No se encontró en su lugar: queda como hallazgo. Anote dónde estaba o dónde puede estar.' : ed.sit === 'reserva' ? 'Está de reserva: no se revisa el estado, solo queda anotado.' : 'Fue retirado del sitio (por ejemplo a MYRE o a bodega). Anote el motivo abajo.'}</div>` : `
-    <div class="lbl">Verificar estado</div>
+    ${critDe(S.cid).length ? '<div class="lbl">Verificar estado</div>' : ''}
     <div>${critDe(S.cid).map((c) => `<div class="crit ${c.wide ? 'wide' : ''}"><span class="l">${c.l}${c.k === 'presion' && esCO2(e.tipo) ? ' <small class="muted">· el CO₂ no tiene manómetro</small>' : ''}</span><div class="seg">${c.o.map(([v, l]) => `<button data-act="crit" data-k="${c.k}" data-v="${v}" class="${ed.c[c.k] === v ? (esBueno(c, v) ? 'g' : 'b') : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     ${usa(S.cid, 'altura') ? `<div class="crit wide"><span class="l">Altura al tope (metros) <small id="altHint" style="color:var(--warn);font-weight:700">${altNum(ed.altura) > ALT_MAX ? '· pasa de 1.53 m' : ''}</small></span>
       <input id="fAlt" class="altin" inputmode="decimal" placeholder="1.50" value="${esc(ed.altura)}"></div>` : ''}
