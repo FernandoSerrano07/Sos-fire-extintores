@@ -1349,13 +1349,38 @@ function recomendacionDe(h, e, rv) {
   if (['vencida', 'pronto'].includes(venc((rv && rv.recProx) || e.recProx)) && !/myre|retirado/.test(t)) r.push('Programar la recarga del equipo, cuya fecha está vencida o vence este mes.');
   return r.length ? r.join(' ') : 'Atender la condición observada y verificar su corrección en la próxima inspección.';
 }
+// Grupos de falla del informe: cada extintor va en el grupo de lo que se le encontró (puede estar en varios)
+const GRUPOS_FALLA = [
+  ['myre', 'Equipos retirados para mantenimiento y recarga (MYRE)', null, ''],
+  ['golpe', 'Extintores golpeados', /golpe/, 'Realizar una evaluación técnica del cilindro para determinar si el golpe afecta su integridad; si compromete su uso seguro, retirarlo de servicio y sustituirlo temporalmente.'],
+  ['obstru', 'Extintores obstruidos', /obstru/, 'Mantener despejada el área inmediata a los equipos para garantizar su accesibilidad y visibilidad permanente.'],
+  ['rotulo', 'Falta de rótulo de pared', /rotulo|senal/, 'Instalar o reponer el rótulo de identificación de los extintores, visible desde los accesos habituales.'],
+  ['delim', 'Sin delimitación', /delimitac/, 'Demarcar el área de los extintores en el piso para evitar que sean obstruidos.'],
+  ['prov', 'Equipos de otro proveedor', /proveedor/, 'Mantener estos equipos identificados en el inventario general, consignando el proveedor responsable y el estado de su mantenimiento.'],
+  ['mano', 'Manómetro', /manometro|presion/, 'Programar el cambio o revisión del manómetro con prioridad y verificar la presurización de los equipos.'],
+  ['mang', 'Manguera o boquilla', /manguera|boquilla/, 'Reemplazar la manguera o boquilla para asegurar la correcta descarga del agente extintor.'],
+  ['ph', 'Prueba hidrostática', /\bph\b|hidrostatic/, 'Programar la prueba hidrostática correspondiente y dejar constancia del resultado.'],
+  ['noenc', 'Extintores no localizados', /no se encontr|no encontrad|no se encontraba/, 'Ubicar los equipos o coordinar una verificación posterior para actualizar su condición en el inventario.'],
+];
+function gruposFalla(conH) {
+  const out = GRUPOS_FALLA.map(([k, titulo, , rec]) => ({ k, titulo, rec, items: [] })); const otros = { k: 'otros', titulo: 'Otras condiciones', rec: 'Atender las condiciones observadas y verificar su corrección en la próxima inspección.', items: [] };
+  for (const x of conH) {
+    if (esMyre(x)) { out[0].items.push({ e: x.e }); continue; } // los recargados no llevan observación ni recomendación
+    const sueltas = [];
+    for (const t of x.h) { const n = norm(t); const g = GRUPOS_FALLA.findIndex(([k, , re]) => re && re.test(n)); if (g >= 0) { if (!out[g].items.some((i) => i.e === x.e)) out[g].items.push({ e: x.e }); } else sueltas.push(t); }
+    if (sueltas.length) otros.items.push({ e: x.e, extra: sueltas.join(' / ') });
+  }
+  return [...out, otros].filter((g) => g.items.length);
+}
 // Firma de los informes en Word
 const FIRMA = { nombre: 'Licda. Ana Quiñónez', cargo: 'Gerente de División Comercial' };
 async function exportDocx({ c, v, ext, rev }) {
   const f = c.formato; const zip = await JSZip.loadAsync(b64ToBuf(c.formatoTpl));
   const xml = await zip.file('word/document.xml').async('string'); const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const body = wTodos(doc, 'body')[0]; const tabla = wTablasTop(body)[f.ti]; if (!tabla) throw new Error('No encontré la tabla en el Word del cliente');
-  const lista = ordenReporte(ext); const [vy, vm, vd] = String(v.fecha).split('-').map(Number); const mesN = MESES[vm - 1];
+  // Solo los extintores revisados en esta visita (si aún no hay ninguno, va el inventario completo)
+  const todos = ordenReporte(ext); const revisados = todos.filter((e) => rev[e.id] && rev[e.id].t); const lista = revisados.length ? revisados : todos;
+  const [vy, vm, vd] = String(v.fecha).split('-').map(Number); const mesN = MESES[vm - 1];
   // 1) Tabla: se deja el encabezado, se usa la primera fila como modelo y se llena una fila por extintor
   const filas = wHijos(tabla, 'tr'); const proto = filas[f.pr != null ? f.pr : f.hr + 1] || filas[f.hr]; const protoZona = f.zr >= 0 ? filas[f.zr] : null; let zonaAct = null;
   const rPrCol = []; filas.slice(f.hr + 1).forEach((tr) => wHijos(tr, 'tc').forEach((tc, i) => { if (!rPrCol[i]) { const r = wTodos(tc, 'r')[0]; const rp = r && wHijos(r, 'rPr')[0]; if (rp) rPrCol[i] = rp.cloneNode(true); } }));
@@ -1406,24 +1431,16 @@ async function exportDocx({ c, v, ext, rev }) {
     }
     const mkP = (partes) => { const p = doc.createElementNS(W_NS, 'w:p'); if (pPr0) { const pp = pPr0.cloneNode(true); wTodos(pp, 'sectPr').concat(wTodos(pp, 'numPr')).forEach((x) => x.parentNode.removeChild(x)); p.appendChild(pp); } partes.forEach((x) => p.appendChild(wRun(doc, x.t, rPr0, x))); body.insertBefore(p, fin); };
     mkP(partesNegrita(textoResumen({ c, v, ext, rev })));
-    // Equipos con condiciones particulares, agrupados, con su recomendación técnica debajo
+    // Equipos con condiciones particulares, por grupo de falla; una recomendación técnica por grupo
     const conH = lista.map((e) => ({ e, rv: rev[e.id], h: hallazgosDe(e, rev[e.id]) })).filter((x) => x.rv && x.rv.t && x.h.length);
-    const grupos = [
-      ['Equipos retirados para mantenimiento y recarga (MYRE)', conH.filter((x) => esMyre(x))],
-      ['Extintores con falla o condición a corregir', conH.filter((x) => !esMyre(x))],
-    ].filter(([, l]) => l.length);
+    const nombreExt = (e) => `ID ${e.numero || String(e.n).padStart(2, '0')} – ${[esCO2(e.tipo) ? 'CO₂' : e.tipo, e.capacidad ? e.capacidad + ' lb' : '', e.marca].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' – $1')}`;
+    const grupos = gruposFalla(conH);
     if (grupos.length) {
       mkP([{ t: 'Equipos con condiciones particulares', b: true }]);
-      for (const [titulo, l] of grupos) {
-        mkP([{ t: titulo, b: true, rojo: true }]);
-        for (const { e, rv, h } of l) {
-          const id = e.numero || String(e.n).padStart(2, '0');
-          mkP([{ t: `ID ${id} – ${[esCO2(e.tipo) ? 'CO₂' : e.tipo, e.capacidad ? e.capacidad + ' lb' : '', e.marca].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' – $1')}`, b: true }]);
-          const rA = rv.recAnt || e.recAnt, rP = rv.recProx || e.recProx;
-          mkP([{ t: 'Ubicación: ', b: true }, { t: `${e.area || '—'}${rA ? ` · Recarga: ${fechaAMMAADoc(rA, f.estilo)}` : ''}${rP ? ` · Próxima recarga: ${fechaAMMAADoc(rP, f.estilo)}` : ''}` }]);
-          mkP([{ t: 'Observación: ', b: true }, { t: h.join(' / ') }]);
-          if (!esMyre({ rv, h })) mkP([{ t: 'Recomendación técnica: ', b: true }, { t: recomendacionDe(h, e, rv) }]); // los retirados para MYRE no llevan recomendación
-        }
+      for (const g of grupos) {
+        mkP([{ t: g.titulo, b: true, rojo: true }]);
+        for (const { e, extra } of g.items) mkP([{ t: nombreExt(e), b: true }, { t: ` · ${e.area || '—'}${extra ? ' · ' + extra : ''}` }]);
+        if (g.rec) mkP([{ t: 'Recomendación técnica: ', b: true }, { t: g.rec }]);
       }
     } else mkP([{ t: 'No se identificaron equipos con condiciones particulares durante esta inspección.' }]);
   }
@@ -1443,7 +1460,7 @@ async function exportDocxGen({ c, v, ext, rev }) {
   const x = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const run = (t, { b, sz = 18, rojo, color } = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? '<w:b/>' : ''}${rojo ? '<w:color w:val="C90012"/>' : color ? `<w:color w:val="${color}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
   const par = (runs, { al = 'left', after = 80 } = {}) => `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/><w:jc w:val="${al}"/></w:pPr>${runs}</w:p>`;
-  const lista = ordenReporte(ext);
+  const todos = ordenReporte(ext); const revisados = todos.filter((e) => rev[e.id] && rev[e.id].t); const lista = revisados.length ? revisados : todos; // solo los revisados
   const STD = [['n', 'N°'], ['zona', 'Zona'], ['area', 'Área'], ['marca', 'Marca'], ['tipo', 'Tipo'], ['cap', 'Capacidad'], ['serie', 'Serie'], ['recA', 'Recarga anterior'], ['recP', 'Próxima recarga'], ['ph', 'PH'], ['estado', 'Estado'], ['obs', 'Observaciones']]
     .filter(([t]) => !(t === 'recA' || t === 'recP') || usa(c.id, 'recargas')).filter(([t]) => t !== 'ph' || usa(c.id, 'ph')).map(([t, l]) => ({ t, l }));
   const its = c.formato ? c.formato.items.filter((i) => i.t !== 'skip') : STD;
