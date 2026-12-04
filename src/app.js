@@ -97,6 +97,9 @@ function registrarFormatos() { for (const c of S.clientes) if (c.formato) for (c
 const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato ? c.formato.items.filter((i) => i.t === 'chk').map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
 const optLabel = (k, v) => ((CK[k] || { o: [] }).o.find((o) => o[0] === v) || [, k === 'presion' && (v === 'baja' || v === 'alta') ? 'Mala' : ''])[1];
 // Frases que el cliente ya usa en su hoja 2 (columna Observaciones)
+// Frases rápidas para clientes con su propio formato sin revisiones (como McCormick)
+const QUICK_FMT = ['En estado óptimo', 'Retirado para MYRE', 'Está en base metálica', 'Falta rótulo de pared', 'No cuenta con delimitación', 'Extintor obstruido', 'No marcada por ser de otro proveedor', 'Extintor golpeado'];
+const quickDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato && !c.formato.items.some((i) => i.t === 'chk') ? QUICK_FMT : QUICK; };
 const QUICK = ['Cambiar manómetro', 'PH ficticia', 'Cambiar manguera', 'Se cambió manómetro', 'Manguera cristalizada', 'Tarjeta de control no visible', 'Despresurizado', 'Descargado en bodega', 'Se cambió cincho plástico', 'Retirado para MYRE', 'Se sometió a MYRE', 'Pendiente de MYRE', 'Se efectuó MYRE', 'Requiere recarga'];
 // Situación del extintor: cuando no se puede inspeccionar normalmente
 const SIT = [['', 'Normal'], ['noenc', 'No se encontró'], ['reserva', 'Reserva'], ['retirado', 'Retirado']];
@@ -115,7 +118,7 @@ const phVencido = (ph) => { const m = String(ph || '').match(/^(\d{1,2})\/(\d{4}
 const obsReporte = (e, r) => [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : ''].filter(Boolean).join(' / ');
 const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 
-const obsHallazgo = (o) => { const t = norm(String(o || '').replace(/;/g, ' ')); return !!t && !/^(en )?(estado )?optimo$|^ok$|^bien$|^todo bien$|^recargado$/.test(t); };
+const obsHallazgo = (o) => { const t = norm(String(o || '').replace(/;/g, ' ')); return !!t && !/^(en )?(estado )?optimo$|^ok$|^bien$|^todo bien$|^recargado$|^esta en base metalica$|^(en estado optimo )?esta en base metalica$/.test(t); };
 function estado(rev) {
   if (!rev) return 'pend';
   if (rev.sit === 'noenc') return 'bad';
@@ -677,7 +680,7 @@ function pintarFicha() {
       <button class="btn sm" data-act="recargaHoy" style="border:1.5px dashed var(--red);color:var(--red)">Se recargó hoy · actualizar fechas</button>
     </div>` : ''}
     <div class="lbl">Observaciones</div>
-    <div class="qc">${QUICK.map((q) => `<button data-act="qobs" data-q="${esc(q)}" class="${ed.obs.split(';').map((x) => x.trim()).includes(q) ? 'on' : ''}">${esc(q)}</button>`).join('')}</div>
+    <div class="qc">${quickDe(S.cid).map((q) => `<button data-act="qobs" data-q="${esc(q)}" class="${ed.obs.split(';').map((x) => x.trim()).includes(q) ? 'on' : ''}">${esc(q)}</button>`).join('')}</div>
     <label><span class="sr">Observaciones</span><textarea class="obs" id="fObs" placeholder="Hallazgos, cambios, recargas…">${esc(ed.obs)}</textarea></label>
     <div class="hint" id="fHint"></div>`;
   const mmaa = (inp, k) => { if (!inp) return; inp.oninput = () => { let v = inp.value.replace(/[^\d]/g, '').slice(0, 6); if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); inp.value = v; ed[k] = v; }; };
