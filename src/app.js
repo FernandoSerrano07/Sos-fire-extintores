@@ -567,7 +567,7 @@ function textoResumen({ c, v, ext, rev }) {
   if (tot) {
     const partes = [];
     if (pqs) partes.push(`**${pqs} de Polvo Químico Seco**`);
-    if (co2) partes.push(`**${co2} ${d.retC ? 'retirados para PH y Recarga de' : 'de'} Dióxido de carbono**`);
+    if (co2) partes.push(`**${co2} ${d.retC ? pl(co2, 'retirado', 'retirados') + ' para PH y Recarga de' : 'de'} Dióxido de carbono**`);
     av.push(`ya iniciamos las recargas correspondientes, registrando un total de **${tot} ${pl(tot, 'extintor sometido', 'extintores sometidos')} a Recarga y Mantenimiento**, ${unir(partes)}`);
   }
   if (d.sopOk) av.push(`la sustitución de soportes, logrando efectuar **${d.sopOk} ${pl(d.sopOk, 'cambio', 'cambios')} de soporte durante las jornadas de trabajo**`);
@@ -1323,6 +1323,34 @@ function obsWord(e, rv, mayus) {
 const fmtSinChk = (c) => !!(c && c.formato && !c.formato.items.some((i) => i.t === 'chk'));
 const esWord = (c) => !!(c && c.formato && c.formato.tipo === 'docx');
 
+// Hallazgos de un extintor para el informe: lo relevante de sus observaciones (sin "En estado óptimo" ni "Está en base metálica")
+function hallazgosDe(e, rv) {
+  if (!rv) return [];
+  const malos = Object.entries(rv.c || {}).filter(([k, v]) => CK[k] && v && !esBueno(CK[k], v)).map(([k, v]) => `${CK[k].l}: ${optLabel(k, v)}`);
+  const partes = String(rv.obs || '').split(/[;/]/).map((x) => x.trim()).filter((x) => x && obsHallazgo(x));
+  const sit = rv.sit === 'noenc' ? ['No se encontró en su ubicación'] : rv.sit === 'retirado' ? ['Retirado del sitio'] : [];
+  return [...new Set([...sit, ...malos, ...partes])];
+}
+const esMyre = (x) => x.rv.sit === 'retirado' || x.h.some((t) => /myre|mantenimiento y recarga/i.test(t) && !/pendiente|proximo|próximo/i.test(t));
+// Recomendación técnica según lo encontrado
+function recomendacionDe(h, e, rv) {
+  const t = norm(h.join(' ')); const r = [];
+  if (/myre|retirado/.test(t)) r.push('Dar seguimiento al servicio de mantenimiento y recarga, y reinstalar el equipo en su ubicación al concluir, actualizando su etiqueta de control y fecha de recarga. Mientras esté fuera, colocar un equipo de respaldo en el área.');
+  if (/golpe/.test(t)) r.push('Realizar una evaluación técnica del cilindro para determinar si el golpe afecta su integridad; si compromete su uso seguro, retirarlo de servicio y sustituirlo temporalmente.');
+  if (/obstru/.test(t)) r.push('Mantener despejada el área inmediata al equipo para garantizar su accesibilidad y visibilidad permanente.');
+  if (/rotulo|senal/.test(t)) r.push('Instalar o reponer el rótulo de identificación del extintor, visible desde los accesos habituales.');
+  if (/delimitac/.test(t)) r.push('Demarcar el área del extintor en el piso para evitar que sea obstruido.');
+  if (/proveedor/.test(t)) r.push('Mantener el equipo identificado en el inventario general, consignando el proveedor responsable y el estado de su mantenimiento.');
+  if (/manometro|presion/.test(t)) r.push('Programar el cambio o revisión del manómetro con prioridad y verificar la presurización del equipo.');
+  if (/manguera|boquilla/.test(t)) r.push('Reemplazar la manguera o boquilla para asegurar la correcta descarga del agente extintor.');
+  if (/\bph\b|hidrostatic/.test(t)) r.push('Programar la prueba hidrostática correspondiente y dejar constancia del resultado.');
+  if (/no se encontr|no encontrad/.test(t)) r.push('Ubicar el equipo o coordinar una verificación posterior para actualizar su condición en el inventario.');
+  if (/etiqueta|tarjeta|vineta|marchamo|pintura|cilindro|base/.test(t) && !r.length) r.push('Programar el mantenimiento correspondiente para recuperar las condiciones de identificación y presentación del equipo.');
+  if (['vencida', 'pronto'].includes(venc((rv && rv.recProx) || e.recProx)) && !/myre|retirado/.test(t)) r.push('Programar la recarga del equipo, cuya fecha está vencida o vence este mes.');
+  return r.length ? r.join(' ') : 'Atender la condición observada y verificar su corrección en la próxima inspección.';
+}
+// Firma de los informes en Word
+const FIRMA = { nombre: 'Licda. Ana Quiñónez', cargo: 'Gerente de División Comercial' };
 async function exportDocx({ c, v, ext, rev }) {
   const f = c.formato; const zip = await JSZip.loadAsync(b64ToBuf(c.formatoTpl));
   const xml = await zip.file('word/document.xml').async('string'); const doc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -1378,15 +1406,24 @@ async function exportDocx({ c, v, ext, rev }) {
     }
     const mkP = (partes) => { const p = doc.createElementNS(W_NS, 'w:p'); if (pPr0) { const pp = pPr0.cloneNode(true); wTodos(pp, 'sectPr').concat(wTodos(pp, 'numPr')).forEach((x) => x.parentNode.removeChild(x)); p.appendChild(pp); } partes.forEach((x) => p.appendChild(wRun(doc, x.t, rPr0, x))); body.insertBefore(p, fin); };
     mkP(partesNegrita(textoResumen({ c, v, ext, rev })));
-    const conObs = lista.filter((e) => { const rv = rev[e.id]; if (!rv || !rv.t) return false; const o = norm(obsWord(e, rv, false)); return estado(rv) === 'bad' || (o && o !== 'en estado optimo'); });
-    if (conObs.length) {
+    // Equipos con condiciones particulares, agrupados, con su recomendación técnica debajo
+    const conH = lista.map((e) => ({ e, rv: rev[e.id], h: hallazgosDe(e, rev[e.id]) })).filter((x) => x.rv && x.rv.t && x.h.length);
+    const grupos = [
+      ['Equipos retirados para mantenimiento y recarga (MYRE)', conH.filter((x) => esMyre(x))],
+      ['Extintores con falla o condición a corregir', conH.filter((x) => !esMyre(x))],
+    ].filter(([, l]) => l.length);
+    if (grupos.length) {
       mkP([{ t: 'Equipos con condiciones particulares', b: true }]);
-      for (const e of conObs) {
-        const rv = rev[e.id]; const id = e.numero || String(e.n).padStart(2, '0');
-        mkP([{ t: `ID ${id} – ${[esCO2(e.tipo) ? 'CO₂' : e.tipo, e.capacidad ? e.capacidad + ' lb' : '', e.marca].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' – $1')}`, b: true }]);
-        const rA = rv.recAnt || e.recAnt, rP = rv.recProx || e.recProx;
-        mkP([{ t: 'Ubicación: ', b: true }, { t: `${e.area || '—'}${rA ? ` · Recarga: ${fechaAMMAADoc(rA, f.estilo)}` : ''}${rP ? ` · Próxima recarga: ${fechaAMMAADoc(rP, f.estilo)}` : ''}` }]);
-        mkP([{ t: 'Observación: ', b: true }, { t: obsWord(e, rv, false) }]);
+      for (const [titulo, l] of grupos) {
+        mkP([{ t: titulo, b: true, rojo: true }]);
+        for (const { e, rv, h } of l) {
+          const id = e.numero || String(e.n).padStart(2, '0');
+          mkP([{ t: `ID ${id} – ${[esCO2(e.tipo) ? 'CO₂' : e.tipo, e.capacidad ? e.capacidad + ' lb' : '', e.marca].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' – $1')}`, b: true }]);
+          const rA = rv.recAnt || e.recAnt, rP = rv.recProx || e.recProx;
+          mkP([{ t: 'Ubicación: ', b: true }, { t: `${e.area || '—'}${rA ? ` · Recarga: ${fechaAMMAADoc(rA, f.estilo)}` : ''}${rP ? ` · Próxima recarga: ${fechaAMMAADoc(rP, f.estilo)}` : ''}` }]);
+          mkP([{ t: 'Observación: ', b: true }, { t: h.join(' / ') }]);
+          mkP([{ t: 'Recomendación técnica: ', b: true }, { t: recomendacionDe(h, e, rv) }]);
+        }
       }
     } else mkP([{ t: 'No se identificaron equipos con condiciones particulares durante esta inspección.' }]);
     const venceYa = lista.filter((e) => ['vencida', 'pronto'].includes(venc((rev[e.id] || {}).recProx || e.recProx)));
@@ -1395,6 +1432,7 @@ async function exportDocx({ c, v, ext, rev }) {
       mkP([{ t: venceYa.map((e) => `ID ${e.numero || String(e.n).padStart(2, '0')} (${fechaAMMAADoc((rev[e.id] || {}).recProx || e.recProx, f.estilo)})`).join(', ') + '.', rojo: true }]);
     }
   }
+  wTodos(doc, 'p').forEach((p) => { wReemplazar(p, /Lic(?:da|do)?\.?\s*Geraldine\s+Mart[ií]nez/gi, () => FIRMA.nombre); wReemplazar(p, /Coordinador(?:a)?\s+de\s+Operaciones/gi, () => FIRMA.cargo); });
   zip.file('word/document.xml', new XMLSerializer().serializeToString(doc));
   // Encabezados (por si el mes va ahí)
   for (const nombre of Object.keys(zip.files).filter((n) => /^word\/header\d*\.xml$/.test(n))) {
@@ -1445,6 +1483,8 @@ async function exportDocxGen({ c, v, ext, rev }) {
     tabla, par('', { after: 200 }),
     par(run('Acciones correctivas o de mejora', { b: true, sz: 24 }), { after: 80 }), par(resumen, { al: 'both', after: 160 }),
     venceYa.length ? par(run('Recargas vencidas o que vencen este mes: ', { b: true, sz: 20 }) + run(venceYa.map((e) => `N° ${e.n} (${(rev[e.id] || {}).recProx || e.recProx})`).join(', ') + '.', { sz: 20, rojo: true }), { after: 160 }) : '',
+    par('', { after: 400 }), par(run('Atentamente,', { sz: 20 }), { al: 'center', after: 300 }),
+    par(run(FIRMA.nombre, { b: true, sz: 22 }), { al: 'center', after: 0 }), par(run(`${FIRMA.cargo} SOS FIRE`, { sz: 20, rojo: true }), { al: 'center', after: 0 }),
   ].join('');
   const sect = '<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect}</w:body></w:document>`;
