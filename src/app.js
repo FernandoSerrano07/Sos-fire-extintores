@@ -87,19 +87,25 @@ const CK = Object.fromEntries(CRIT.map((c) => [c.k, c])); // se completa con las
 const EXTRAS = [['recargas', 'Fechas de recarga'], ['ph', 'PH (prueba hidrostática)'], ['altura', 'Altura al tope']];
 const TODAS = CRIT.map((c) => c.k).concat(EXTRAS.map((x) => x[0]));
 const FMT_EXTRA = { recargas: ['recA', 'recP'], ph: ['ph'], altura: ['alt'] };
+// Cliente por id; si aún no llegó su ficha, se usa el nombre de la visita abierta
+const cliPorId = (cid) => S.clientes.find((x) => x.id === cid) || (S.visita && S.visita.cid === cid ? { id: cid, nombre: S.visita.cliente || '' } : null);
+// Clientes "simples" (como McCormick): el técnico solo llena fechas, PH y observaciones.
+// Aplica si su formato no trae columnas de revisión, o por nombre (McCormick), aunque el formato no se haya guardado.
+const esSimple = (c) => !!c && ((c.formato && !c.formato.items.some((i) => i.t === 'chk')) || (!c.formato && /mccormick|mc cormick/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`))));
 const usa = (cid, k) => {
-  const c = S.clientes.find((x) => x.id === cid); if (!c) return true;
+  const c = cliPorId(cid); if (!c) return true;
+  if (esSimple(c) && !c.formato) return FMT_EXTRA[k] ? k !== 'altura' : false;
   if (c.formato) { if (FMT_EXTRA[k]) return c.formato.items.some((i) => FMT_EXTRA[k].includes(i.t)); return c.formato.items.some((i) => i.t === 'chk' && i.k === k); }
   return !Array.isArray(c.criterios) || c.criterios.includes(k);
 };
 const critFmt = (it) => ({ k: it.k, l: it.l, o: it.o === 'sn' ? [['s', 'Sí'], ['n', 'No']] : [['b', 'Bueno'], ['m', 'Malo']], good: it.o === 'sn' ? 's' : 'b' });
 function registrarFormatos() { for (const c of S.clientes) if (c.formato) for (const it of c.formato.items) if (it.t === 'chk') CK[it.k] = critFmt(it); }
-const critDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato ? c.formato.items.filter((i) => i.t === 'chk').map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
+const critDe = (cid) => { const c = cliPorId(cid); if (esSimple(c)) return []; return c && c.formato ? c.formato.items.filter((i) => i.t === 'chk').map(critFmt) : CRIT.filter((x) => usa(cid, x.k)); };
 const optLabel = (k, v) => ((CK[k] || { o: [] }).o.find((o) => o[0] === v) || [, k === 'presion' && (v === 'baja' || v === 'alta') ? 'Mala' : ''])[1];
 // Frases que el cliente ya usa en su hoja 2 (columna Observaciones)
 // Frases rápidas para clientes con su propio formato sin revisiones (como McCormick)
 const QUICK_FMT = ['En estado óptimo', 'Retirado para MYRE', 'Está en base metálica', 'Falta rótulo de pared', 'No cuenta con delimitación', 'Extintor obstruido', 'No marcada por ser de otro proveedor', 'Extintor golpeado'];
-const quickDe = (cid) => { const c = S.clientes.find((x) => x.id === cid); return c && c.formato && !c.formato.items.some((i) => i.t === 'chk') ? QUICK_FMT : QUICK; };
+const quickDe = (cid) => (esSimple(cliPorId(cid)) ? QUICK_FMT : QUICK);
 const QUICK = ['Cambiar manómetro', 'PH ficticia', 'Cambiar manguera', 'Se cambió manómetro', 'Manguera cristalizada', 'Tarjeta de control no visible', 'Despresurizado', 'Descargado en bodega', 'Se cambió cincho plástico', 'Retirado para MYRE', 'Se sometió a MYRE', 'Pendiente de MYRE', 'Se efectuó MYRE', 'Requiere recarga'];
 // Situación del extintor: cuando no se puede inspeccionar normalmente
 const SIT = [['', 'Normal'], ['noenc', 'No se encontró'], ['reserva', 'Reserva'], ['retirado', 'Retirado']];
@@ -671,14 +677,14 @@ function pintarFicha() {
     </div>
     ${ed.aviso ? `<div class="editbar warn">${ed.aviso}</div>` : r ? `<div class="editbar"><b>${otro ? 'Ya lo revisó ' + esc(r.by) : 'Ya revisado'}</b> (${hhmm(r.t)}): ${esc(antes)}${r.obs ? ' — “' + esc(r.obs) + '”' : ''}.${otro ? ' Solo cámbielo si encontró algo distinto.' : ''}</div>` : ''}
     <button class="allok" data-act="todoBien">${ed.prevMalo ? '✓ Cambiar a todo bien' : '✓ Todo bien · Guardar'}</button>
-    ${fmtSinChk(cliente(S.cid)) ? '' : `<div class="lbl">Situación del extintor</div>
+    ${fmtSinChk(cliPorId(S.cid)) ? '' : `<div class="lbl">Situación del extintor</div>
     <div class="seg sit">${SIT.map(([v, l]) => `<button data-act="sit" data-v="${v}" class="${ed.sit === v ? (v === '' ? 'g' : v === 'noenc' ? 'b' : 'w') : ''}">${l}</button>`).join('')}</div>`}
     ${ed.sit ? `<div class="editbar" style="margin-top:10px">${ed.sit === 'noenc' ? 'No se encontró en su lugar: queda como hallazgo. Anote dónde estaba o dónde puede estar.' : ed.sit === 'reserva' ? 'Está de reserva: no se revisa el estado, solo queda anotado.' : 'Fue retirado del sitio (por ejemplo a MYRE o a bodega). Anote el motivo abajo.'}</div>` : `
     ${critDe(S.cid).length ? '<div class="lbl">Verificar estado</div>' : ''}
     <div>${critDe(S.cid).map((c) => `<div class="crit ${c.wide ? 'wide' : ''}"><span class="l">${c.l}${c.k === 'presion' && esCO2(e.tipo) ? ' <small class="muted">· el CO₂ no tiene manómetro</small>' : ''}</span><div class="seg">${c.o.map(([v, l]) => `<button data-act="crit" data-k="${c.k}" data-v="${v}" class="${ed.c[c.k] === v ? (esBueno(c, v) ? 'g' : 'b') : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     ${usa(S.cid, 'altura') ? `<div class="crit wide"><span class="l">Altura al tope (metros) <small id="altHint" style="color:var(--warn);font-weight:700">${altNum(ed.altura) > ALT_MAX ? '· pasa de 1.53 m' : ''}</small></span>
       <input id="fAlt" class="altin" inputmode="decimal" placeholder="1.50" value="${esc(ed.altura)}"></div>` : ''}
-    ${fmtSinChk(cliente(S.cid)) ? '' : `<div class="crit wide"><span class="l">Soporte</span><div class="seg">${SOP.map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}`}
+    ${fmtSinChk(cliPorId(S.cid)) ? '' : `<div class="crit wide"><span class="l">Soporte</span><div class="seg">${SOP.map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}`}
     ${usa(S.cid, 'recargas') || usa(S.cid, 'ph') ? `    <div class="dates">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Fechas</span><span class="muted" style="font-size:11.5px">${r ? '' : 'Vienen de la inspección pasada'}</span></div>
       <div class="g3">
@@ -1329,7 +1335,7 @@ function obsWord(e, rv, mayus) {
   return mayus ? t.toUpperCase() : t;
 }
 // Formatos sin revisiones propias (como un Word): el técnico usa las revisiones estándar y lo malo sale en Observaciones
-const fmtSinChk = (c) => !!(c && c.formato && !c.formato.items.some((i) => i.t === 'chk'));
+const fmtSinChk = (c) => esSimple(c);
 const esWord = (c) => !!(c && c.formato && c.formato.tipo === 'docx');
 
 // Hallazgos de un extintor para el informe: lo relevante de sus observaciones (sin "En estado óptimo" ni "Está en base metálica")
