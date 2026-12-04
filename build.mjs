@@ -46,6 +46,15 @@ for (const [k, v] of Object.entries(reemplazos)) {
   if (html.split(k).length !== 2) throw new Error(`Marcador ${k} no encontrado una sola vez en src/app.html`);
   html = html.split(k).join(v);
 }
+// Ambiente de pruebas (Render → Environment: AMBIENTE=pruebas): letrero rojo fijo y título distinto,
+// para que nadie lo confunda con la app de los técnicos. En producción no se define y no cambia nada.
+const ambiente = (process.env.AMBIENTE || '').trim().toLowerCase();
+if (ambiente === 'pruebas') {
+  const proy = nube && nube.projectId ? ` · base de datos: ${nube.projectId}` : '';
+  html = html.replace('<title>Extintores · SOS FIRE</title>', '<title>PRUEBAS · Extintores · SOS FIRE</title>')
+    .replace('<body>', `<body><div style="position:sticky;top:0;z-index:99999;background:#C90012;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 8px">AMBIENTE DE PRUEBAS — no es la app de los técnicos${proy}</div>`);
+  console.log(`  Ambiente: PRUEBAS${proy}`);
+}
 if (existsSync('dist')) rmSync('dist', { recursive: true });
 mkdirSync('dist');
 writeFileSync('dist/index.html', html);
