@@ -71,7 +71,9 @@ async function crearTecnico({ nombre, usuario, clave, rol = 'tecnico' }) {
 const watchClientes = (cb, err) => onSnapshot(collection(db, 'ext_clientes'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
 async function crearCliente(data) {
   const ref = doc(collection(db, 'ext_clientes'));
-  setDoc(ref, { ...data, creado: Date.now() }).catch(() => {});
+  // Si el servidor rechaza el proyecto (por ejemplo, un archivo muy pesado) se avisa; sin señal queda en cola
+  const r = await Promise.race([setDoc(ref, { ...data, creado: Date.now() }).then(() => 'ok', (e) => e), new Promise((res) => setTimeout(() => res('cola'), 8000))]);
+  if (r && r !== 'ok' && r !== 'cola') throw new Error('No se pudo guardar el proyecto: ' + (r.code || r.message || r));
   return ref.id;
 }
 const updateCliente = (id, patch) => updateDoc(doc(db, 'ext_clientes', id), patch);

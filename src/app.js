@@ -379,7 +379,7 @@ async function crearProyecto() {
   if (NV.excel) Cloud.addExtintores(cid, NV.excel).catch(cloudError);
   const vid = nuevaVisita({ ...c, id: cid });
   Object.assign(NV, { nombre: '', lugar: '', frecuencia: 'unica', carga: 'recorrido', excel: null, excelNombre: '', fmt: null });
-  toast(`Proyecto ${nombre} creado`); go('#/v/' + vid);
+  toast(c.formato ? `Proyecto ${nombre} creado con el Word del cliente: el reporte saldrá en ese formato` : `Proyecto ${nombre} creado`); go('#/v/' + vid);
 }
 
 // Lee el Excel de un cliente con el formato de la hoja 2 (o parecido): busca la fila de títulos
@@ -407,14 +407,23 @@ async function leerExcelCliente(file) {
   }
   throw new Error('No se encontró la tabla de extintores (títulos Área, Marca, Tipo…).');
 }
+// Qué es el archivo según su contenido (en algunos teléfonos el nombre llega sin extensión)
+async function tipoArchivo(buf) {
+  const u = new Uint8Array(buf.slice(0, 4));
+  if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) return 'pdf';
+  if (u[0] !== 0x50 || u[1] !== 0x4b) return '';
+  try { const z = await JSZip.loadAsync(buf); if (z.file('word/document.xml')) return 'docx'; if (z.file('xl/workbook.xml')) return 'xlsx'; } catch (e) { /* no es zip válido */ }
+  return '';
+}
 $('fileX').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   NV.fmt = null;
   try {
-    if (/\.pdf$/i.test(f.name)) throw new Error('Los archivos PDF todavía no se pueden leer. Por ahora use el Word o el Excel del cliente.');
-    if (/\.docx$/i.test(f.name)) {
+    const buf0 = await f.arrayBuffer(); const tipo = await tipoArchivo(buf0);
+    if (tipo === 'pdf') throw new Error('Los archivos PDF todavía no se pueden leer. Por ahora use el Word o el Excel del cliente.');
+    if (tipo === 'docx') {
       // Word: se toman los extintores de su tabla y el Word queda como formato del reporte
-      const buf = await f.arrayBuffer(); const fm = await parsearDocx(buf); if (!fm) throw new Error('No encontré en el Word una tabla con títulos como Agente, Marca, Ubicación, Recarga.');
+      const buf = buf0; const fm = await parsearDocx(buf); if (!fm) throw new Error('No encontré en el Word una tabla con títulos como Agente, Marca, Ubicación, Recarga.');
       const lista = extintoresDeDocx(fm); if (!lista.length) throw new Error('La tabla del Word no trae extintores.');
       delete fm.datos; let bin = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
       const b64 = btoa(bin); NV.excel = lista; if (b64.length <= 900000) NV.fmt = { formato: fm, formatoTpl: b64 }; else toast('El Word es muy pesado para guardarlo como formato; se cargan solo los extintores');
@@ -1514,7 +1523,8 @@ const exportWord = (d) => (esWord(d.c) && d.c.formatoTpl ? exportDocx(d) : expor
 async function subirFormato(file) {
   if (!file) return; const c = cliente(S.aCid); if (!c) return;
   try {
-    const buf = await file.arrayBuffer(); const word = /\.docx$/i.test(file.name);
+    const buf = await file.arrayBuffer(); const tipo = await tipoArchivo(buf); const word = tipo === 'docx';
+    if (tipo === 'pdf') return toast('Los archivos PDF todavía no se pueden leer. Use el Word o el Excel del cliente.');
     let fm = null;
     if (word) fm = await parsearDocx(buf);
     else { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const ws = wb.worksheets[0]; fm = ws && parsearPlantilla(ws); }
@@ -1754,7 +1764,7 @@ const ACT = {
   nvF: (el) => { NV.frecuencia = el.dataset.v; renderNuevo(); },
   nvArchivo: () => { go('#/nuevo'); NV.carga = 'excel'; setTimeout(() => $('fileX').click(), 50); },
   nvC: (el) => { NV.carga = el.dataset.v; if (NV.carga === 'excel') $('fileX').click(); else { NV.excel = null; renderNuevo(); } },
-  nvCrear: () => crearProyecto(),
+  nvCrear: () => crearProyecto().catch((e) => { const er = $('nvErr'); if (er) er.textContent = e.message || String(e); else toast(e.message || String(e)); }),
   zona: (el) => { ui.zona = el.dataset.z; ui.limit = 80; renderLista(); },
   filtro: (el) => { ui.filtro = el.dataset.f; ui.limit = 80; renderLista(); },
   qclr: () => { ui.q = ''; renderLista(); $('q').focus(); },
