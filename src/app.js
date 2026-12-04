@@ -508,7 +508,7 @@ function renderReporte() {
         <div style="display:flex;flex-direction:column;gap:8px">${zonas.map((z) => `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="font-weight:600">${esc(zonaCorta(z.z))}</span><span class="muted">${z.d} / ${z.t}</span></div><div class="bar" style="height:6px"><i style="width:${(z.ok / z.t) * 100}%;background:var(--ok)"></i><i style="width:${(z.bad / z.t) * 100}%;background:var(--red)"></i></div></div>`).join('')}</div>
       </div>
       <div class="card"><h3>Descargar reporte</h3><p class="muted" style="margin:0 0 10px;font-size:12.5px">Sale en el formato de la hoja 2: Paso 1 y Paso 2, con las marcas en Bueno/Malo o Sí/No.</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn xl" data-act="xlsx" style="height:52px">⬇ ${esWord(cliente(S.cid)) ? 'Word' : 'Excel'}</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
+        <div style="display:grid;grid-template-columns:${esWord(cliente(S.cid)) ? '1fr 1fr 1fr' : '1fr 1fr'};gap:8px">${esWord(cliente(S.cid)) ? '<button class="btn" data-act="docx" style="height:52px;color:#2B579A;border-color:#2B579A">⬇ Word</button>' : ''}<button class="btn xl" data-act="xlsx" style="height:52px">⬇ Excel</button><button class="btn pri" data-act="pdf" style="height:52px">⬇ PDF</button></div></div>
       <div class="card"><h3>Recarga por vencer (${porVencer.length})</h3>${porVencer.length ? porVencer.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1">${esc(e.area)}<br><span class="muted">${esc([e.marca, e.tipo, e.capacidad].join(' · '))}</span></span>${vencPill(e, S.rev[e.id])}</div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Ninguno vence este mes ni el siguiente.</p>'}</div>
       <div class="card"><h3>Hallazgos (${fallas.length})</h3>${fallas.length ? fallas.map((e) => `<div class="feed" style="cursor:pointer" data-act="ficha" data-id="${e.id}"><span class="tm"><b>#${esc(e.n)}</b></span><span style="flex:1"><b>${esc(e.area)}</b><br><span class="muted">${esc(fallasDe(S.rev[e.id]).join(' · '))}${S.rev[e.id].obs ? ' — ' + esc(S.rev[e.id].obs) : ''}</span></span><b style="color:var(--red)">Corregir ›</b></div>`).join('') : '<p class="muted" style="margin:0;font-size:13px">Sin fallas registradas.</p>'}</div>
       ${v ? tarjetaResumen(v, c, ext, S.rev, true) : ''}
@@ -982,7 +982,7 @@ function renderACliente(cid) {
         <div class="tags">${stV}<span class="tg">${ICON.ext}${ext.length} extintores</span><span class="tg">${ICON.cal}${esc(frecTxt(c))}</span>${c.fijado ? `<span class="tg">${ICON.pinS}Fijado</span>` : ''}${c.creadoPor ? `<span class="tg">${ICON.users}Creado por ${esc(c.creadoPor)}</span>` : ''}</div></div></div>
       <div class="inline">
         ${S.aVisitas.length ? `<select class="sm" id="selV" aria-label="Visita">${S.aVisitas.map((x) => `<option value="${x.id}" ${x.id === S.aVid ? 'selected' : ''}>Visita ${fmtFecha(x.fecha)}${x.estado === 'en_curso' ? ' (en curso)' : ''}</option>`).join('')}</select>` : ''}
-        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button><button class="btn xl" data-act="xlsxA">⬇ ${esWord(cliente(S.aCid)) ? 'Word' : 'Excel'}</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
+        ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button>${esWord(cliente(S.aCid)) ? '<button class="btn" data-act="docxA" style="color:#2B579A">⬇ Word</button>' : ''}<button class="btn xl" data-act="xlsxA">⬇ Excel</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
       </div></div>
     ${v ? `<div class="kpis">
       ${kpiCard('live', 'g', 'Avance', pctT + ' %', '', barRes(r, 8))}
@@ -1006,7 +1006,7 @@ function renderACliente(cid) {
         <div><span class="lbl">${esc(encLabel(c))}</span>${F(v).enc ? `<img src="${F(v).enc}" alt="Firma encargado">` : '<div class="nofirma">Sin firma todavía</div>'}<b>${esc(F(v).encNombre || '—')}</b></div></div></div></div>
     </div></div>` : `<div class="emptyc">Este proyecto no tiene visitas todavía. Pulse <b>Iniciar visita de hoy</b> para empezar.</div>`}
     <div class="cols"><div class="main"><div class="card2">${hd('clock', 'v', 'Historial de visitas', S.aVisitas.length)}<div class="tbl"><table><thead><tr><th>Fecha</th><th>Técnicos</th><th>Resultado</th><th>Estado</th><th style="text-align:right;padding-right:18px">Reporte</th></tr></thead><tbody>
-      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> <button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">${esWord(cliente(x.cid)) ? 'Word' : 'Excel'}</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
+      ${S.aVisitas.map((x) => `<tr${x.id === S.aVid ? ' style="background:#FAFAFB"' : ''}><td><b>${fmtFecha(x.fecha)}</b></td><td><div class="stack">${Object.entries(x.tecnicos || {}).slice(0, 4).map(([u, t]) => avatar(t.nombre, u)).join('')}</div></td><td>${x.resumen ? `<b>${x.resumen.done}/${x.resumen.total}</b> revisados${x.resumen.bad ? ` · <span style="color:var(--red-ink);font-weight:600">${x.resumen.bad} con falla</span>` : ''}` : '—'}</td><td>${x.estado === 'en_curso' ? '<span class="stt live"><i></i>En curso</span>' : '<span class="stt done"><i></i>Terminada</span>'}</td><td style="text-align:right;padding-right:18px;white-space:nowrap"><button class="btn sm" data-act="selV" data-id="${x.id}">Ver</button> ${esWord(cliente(x.cid)) ? `<button class="btn sm" data-act="docxV" data-id="${x.id}" style="color:#2B579A">Word</button> ` : ''}<button class="btn sm" data-act="xlsxV" data-id="${x.id}" style="color:#107C41">Excel</button> <button class="btn sm" data-act="pdfV" data-id="${x.id}" style="color:var(--red)">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">Sin visitas.</td></tr>'}
     </tbody></table></div></div>
       <div class="card2">${hd('wrench', 'n', 'Extintores del proyecto', ext.length)}<div class="bd">
         <div class="inline" style="margin-bottom:10px"><input id="aExtQ" placeholder="Buscar por N°, área, marca, serie…" style="flex:1;min-width:160px;height:38px;border:1.5px solid #ddd;border-radius:10px;padding:0 10px"><button class="btn sm" data-act="aExtNuevo">+ Agregar</button><button class="btn sm" data-act="aExtExcel">⬇ Lista Excel</button><button class="btn sm" data-act="aExtImp">⬆ Cargar Excel</button></div>
@@ -1423,8 +1423,48 @@ async function subirFormato(file) {
   } catch (e) { console.error(e); toast('No pude leer ese Excel: ' + (e.message || e)); }
 }
 
+// Excel sencillo con las mismas columnas del Word del cliente (para quien lo prefiera en Excel)
+async function exportXlsxTabla({ c, v, ext, rev }) {
+  const its = c.formato.items.filter((i) => i.t !== 'skip'); const lista = ordenReporte(ext);
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Inspección');
+  const nc = its.length; const red = { argb: 'FFC90012' }; const borde = { style: 'thin', color: { argb: 'FFBBBBBB' } };
+  ws.mergeCells(1, 1, 1, nc); ws.getCell(1, 1).value = `Inspección de extintores · ${c.nombre}`; ws.getCell(1, 1).font = { bold: true, size: 14, color: red };
+  ws.mergeCells(2, 1, 2, nc); ws.getCell(2, 1).value = `Fecha: ${fmtFecha(v.fecha)} · ${lista.length} extintores`; ws.getCell(2, 1).font = { size: 11, color: { argb: 'FF555555' } };
+  const hr = ws.getRow(4); its.forEach((it, i) => { const cell = hr.getCell(i + 1); cell.value = it.l; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: red }; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = { top: borde, left: borde, bottom: borde, right: borde }; });
+  hr.height = 30; let rn = 5;
+  for (const e of lista) {
+    const rv = rev[e.id] || {}; const row = ws.getRow(rn);
+    its.forEach((it, i) => {
+      let val = '', bad = false;
+      switch (it.t) {
+        case 'n': val = e.n; break; case 'zona': val = zonaCorta(e.zona); break; case 'area': val = e.area; break; case 'marca': val = e.marca; break;
+        case 'tipo': val = esCO2(e.tipo) ? 'CO2' : e.tipo; break; case 'cap': val = e.capacidad; break; case 'serie': val = e.serie; break; case 'num': val = e.numero; break;
+        case 'recA': val = fechaAMMAADoc(rv.recAnt || e.recAnt || '', c.formato.estilo); break;
+        case 'recP': { const x = rv.recProx || e.recProx || ''; val = fechaAMMAADoc(x, c.formato.estilo); bad = ['vencida', 'pronto'].includes(venc(x)); break; }
+        case 'ph': { const x = rv.ph || e.ph || ''; val = esCO2(e.tipo) ? fechaAMMAADoc(x, c.formato.estilo) : ''; bad = esCO2(e.tipo) && phVencido(x); break; }
+        case 'alt': { const a = altNum(rv.altura || e.altura); if (a != null) { val = a.toFixed(2); bad = a > ALT_MAX; } break; }
+        case 'obs': val = obsWord(e, rv, c.formato.mayus); bad = estado(rv) === 'bad'; break;
+        case 'chk': { const cc = rv.c || {}; if (cc[it.k]) { val = optLabel(it.k, cc[it.k]); bad = !esBueno(CK[it.k], cc[it.k]); } break; }
+        default: break;
+      }
+      const cell = row.getCell(i + 1); cell.value = val === '' || val == null ? '' : val; cell.numFmt = it.t === 'n' ? 'General' : '@';
+      cell.alignment = { vertical: 'middle', horizontal: ['area', 'obs'].includes(it.t) ? 'left' : 'center', wrapText: true }; cell.border = { top: borde, left: borde, bottom: borde, right: borde };
+      if (bad) cell.font = { bold: true, color: red };
+    });
+    rn++;
+  }
+  its.forEach((it, i) => { ws.getColumn(i + 1).width = it.t === 'obs' ? 45 : it.t === 'area' ? 30 : it.t === 'n' ? 6 : 12; });
+  const r2 = rn + 1; ws.mergeCells(r2, 1, r2, nc); ws.getCell(r2, 1).value = 'Acciones correctivas o de mejora'; ws.getCell(r2, 1).font = { bold: true, size: 12 };
+  ws.mergeCells(r2 + 1, 1, r2 + 1, nc); const ct = ws.getCell(r2 + 1, 1); ct.value = { richText: partesNegrita(textoResumen({ c, v, ext, rev })).map((x) => ({ text: x.t, font: { bold: x.b, size: 11 } })) }; ct.alignment = { wrapText: true, vertical: 'top' };
+  ws.getRow(r2 + 1).height = Math.max(60, Math.ceil(textoResumen({ c, v, ext, rev }).length / 120) * 15);
+  ws.views = [{ state: 'frozen', ySplit: 4 }];
+  ws.pageSetup = { paperSize: 1, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4', horizontalCentered: true };
+  const buf = await wb.xlsx.writeBuffer();
+  descargar(nombreArchivo(c, v, 'xlsx'), new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+}
+
 async function exportXlsx({ c, v, ext, rev }) {
-  if (esWord(c) && c.formatoTpl) return exportDocx({ c, v, ext, rev });
+  if (esWord(c)) return exportXlsxTabla({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
   const ws = wb.worksheets[0];
@@ -1628,6 +1668,9 @@ const ACT = {
     if (!falta.length && !(await ask('Terminar visita', 'La visita queda cerrada y pasa al historial con las firmas. Si falta algo, el administrador puede reabrirla.', 'Terminar'))) return;
     if (f.tecNombre == null) Cloud.updateVisita(S.vid, { 'firmas.tecNombre': tecnicosDe(S.visita) || yo() }).catch(cloudError); await Cloud.updateVisita(S.vid, { estado: 'terminada', cerrada: Date.now(), resumen: calcResumen(S.ext, S.rev), ultimaAct: { texto: `${yo().split(' ')[0]} terminó la visita`, t: Date.now(), by: yo() } }).catch(cloudError); toast('Visita terminada'); go('#/'); },
   xlsx: () => run(async () => exportXlsx(await datosVisita(S.vid))),
+  docx: () => run(async () => exportDocx(await datosVisita(S.vid))),
+  docxA: () => run(async () => exportDocx(await datosVisita(S.aVid))),
+  docxV: (el) => run(async () => exportDocx(await datosVisita(el.dataset.id))),
   pdf: () => run(async () => exportPdf(await datosVisita(S.vid))),
   // administrador
   fijar: (el) => { const c = cliente(el.dataset.id); Cloud.updateCliente(c.id, { fijado: !c.fijado }).catch(cloudError); toast(c.fijado ? 'Quitado de fijados' : `${c.nombre} fijado arriba`); },
