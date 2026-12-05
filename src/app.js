@@ -1525,6 +1525,11 @@ async function exportDocxGen({ c, v, ext, rev }) {
 // Formato Word del cliente: el que se subió al proyecto o, para McCormick, el que ya trae la app (CD Anexo o Planta)
 const esMcc = (c) => !!c && /mccormick|mc cormick/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`));
 async function formatoWordDe(c) {
+  // McCormick siempre con el Word que trae la app: portada con el sitio (CD ANEXO o PLANTA) y el correo de Ana
+  if (esMcc(c) && !(c.formato && c.formato.items.some((i) => i.t === 'chk'))) {
+    const tpl = /planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64;
+    const fm = await parsearDocx(b64ToBuf(tpl)); if (fm) { delete fm.datos; return { formato: fm, formatoTpl: tpl }; }
+  }
   if (esWord(c) && c.formatoTpl) return { formato: c.formato, formatoTpl: c.formatoTpl };
   if (!esMcc(c) || (c.formato && c.formato.items.some((i) => i.t === 'chk'))) return null;
   const tpl = /planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64;
@@ -1601,7 +1606,7 @@ async function exportXlsxTabla({ c, v, ext, rev }) {
 }
 
 async function exportXlsx({ c, v, ext, rev }) {
-  if (!esWord(c) && esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
+  if (esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
   if (esWord(c)) return exportXlsxTabla({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
@@ -1649,7 +1654,7 @@ async function exportXlsx({ c, v, ext, rev }) {
 }
 
 async function exportPdf({ c, v, ext, rev }) {
-  if (!esWord(c) && esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
+  if (esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
   const RED = [201, 0, 18], BLUE = [29, 78, 144], GRAY = [74, 74, 74];
