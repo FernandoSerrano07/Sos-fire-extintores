@@ -1398,37 +1398,60 @@ async function exportDocx({ c, v, ext, rev }) {
   // 1) Tabla: se deja el encabezado, se usa la primera fila como modelo y se llena una fila por extintor
   const filas = wHijos(tabla, 'tr'); const proto = filas[f.pr != null ? f.pr : f.hr + 1] || filas[f.hr]; const protoZona = f.zr >= 0 ? filas[f.zr] : null; let zonaAct = null;
   const rPrCol = []; filas.slice(f.hr + 1).forEach((tr) => wHijos(tr, 'tc').forEach((tc, i) => { if (!rPrCol[i]) { const r = wTodos(tc, 'r')[0]; const rp = r && wHijos(r, 'rPr')[0]; if (rp) rPrCol[i] = rp.cloneNode(true); } }));
-  filas.slice(f.hr + 1).forEach((tr) => tabla.removeChild(tr));
-  for (const e of lista) {
-    if (protoZona && (e.zona || '') !== zonaAct) { // título de zona como en el Word del cliente
-      zonaAct = e.zona || '';
-      if (zonaAct) { const tz = protoZona.cloneNode(true); const tcz = wHijos(tz, 'tc'); const rz = wTodos(protoZona, 'r')[0]; wSetCelda(doc, tcz[0], zonaAct, rz && wHijos(rz, 'rPr')[0], false); tcz.slice(1).forEach((x) => wSetCelda(doc, x, '', null, false)); tabla.appendChild(tz); }
-    }
-    const rv = rev[e.id] || {}; const tr = proto.cloneNode(true);
-    wTodos(tr, 'trHeight').forEach((h) => { if (h.getAttributeNS(W_NS, 'hRule') === 'exact') h.setAttributeNS(W_NS, 'w:hRule', 'atLeast'); });
-    const tcs = wHijos(tr, 'tc');
-    for (const it of f.items) {
-      const tc = tcs[it.c - 1]; if (!tc) continue; let val = '', bad = false;
-      switch (it.t) {
-        case 'n': val = e.n; break; case 'zona': val = zonaCorta(e.zona); break; case 'area': val = e.area; break; case 'marca': val = e.marca; break;
-        case 'tipo': val = esCO2(e.tipo) ? 'CO2' : e.tipo; break; case 'cap': val = e.capacidad; break; case 'serie': val = e.serie; break; case 'num': val = e.numero; break;
-        case 'recA': val = fechaAMMAADoc(rv.recAnt || e.recAnt || '', f.estilo); break;
-        case 'recP': { const x = rv.recProx || e.recProx || ''; val = fechaAMMAADoc(x, f.estilo); bad = ['vencida', 'pronto'].includes(venc(x)); break; }
-        case 'ph': { const x = rv.ph || e.ph || ''; val = esCO2(e.tipo) ? fechaAMMAADoc(x, f.estilo) : ''; bad = esCO2(e.tipo) && phVencido(x); break; }
-        case 'alt': { const a = altNum(rv.altura || e.altura); if (a != null) { val = a.toFixed(2); bad = a > ALT_MAX; } break; }
-        case 'obs': val = obsWord(e, rv, f.mayus); bad = estado(rv) === 'bad'; break;
-        case 'chk': { const cc = rv.c || {}; if (cc[it.k]) { val = optLabel(it.k, cc[it.k]); bad = !esBueno(CK[it.k], cc[it.k]); } break; }
-        default: continue;
+  const protoCopia = proto.cloneNode(true);
+  const exacta = (tr) => wTodos(tr, 'trHeight').forEach((h) => { if (h.getAttributeNS(W_NS, 'hRule') === 'exact') h.setAttributeNS(W_NS, 'w:hRule', 'atLeast'); });
+  const llenar = (tr, e, rv) => {
+    exacta(tr);
+      const tcs = wHijos(tr, 'tc');
+      for (const it of f.items) {
+        const tc = tcs[it.c - 1]; if (!tc) continue; let val = '', bad = false;
+        switch (it.t) {
+          case 'n': val = e.n; break; case 'zona': val = zonaCorta(e.zona); break; case 'area': val = e.area; break; case 'marca': val = e.marca; break;
+          case 'tipo': val = esCO2(e.tipo) ? 'CO2' : e.tipo; break; case 'cap': val = e.capacidad; break; case 'serie': val = e.serie; break; case 'num': val = e.numero; break;
+          case 'recA': val = fechaAMMAADoc(rv.recAnt || e.recAnt || '', f.estilo); break;
+          case 'recP': { const x = rv.recProx || e.recProx || ''; val = fechaAMMAADoc(x, f.estilo); bad = ['vencida', 'pronto'].includes(venc(x)); break; }
+          case 'ph': { const x = rv.ph || e.ph || ''; val = esCO2(e.tipo) ? fechaAMMAADoc(x, f.estilo) : ''; bad = esCO2(e.tipo) && phVencido(x); break; }
+          case 'alt': { const a = altNum(rv.altura || e.altura); if (a != null) { val = a.toFixed(2); bad = a > ALT_MAX; } break; }
+          case 'obs': val = obsWord(e, rv, f.mayus); bad = estado(rv) === 'bad'; break;
+          case 'chk': { const cc = rv.c || {}; if (cc[it.k]) { val = optLabel(it.k, cc[it.k]); bad = !esBueno(CK[it.k], cc[it.k]); } break; }
+          default: continue;
+        }
+        wSetCelda(doc, tc, val == null ? '' : String(val), rPrCol[it.c - 1], bad);
       }
-      wSetCelda(doc, tc, val == null ? '' : String(val), rPrCol[it.c - 1], bad);
+  };
+  const colDe = (t) => f.items.find((i) => i.t === t);
+  const clave = (x) => String(x == null ? '' : x).trim().toLowerCase().replace(/^0+(?=\d)/, '');
+  let total = 0;
+  if (f.nFilas) {
+    // Tabla completa del Word del cliente: cada fila se llena con lo de la app si el extintor está registrado; las demás quedan con su información
+    const cN = colDe('n'), cId = colDe('num'), cObs = colDe('obs'); const usados = new Set();
+    const porId = new Map(), porN = new Map(); lista.forEach((e) => { if (e.numero) porId.set(clave(e.numero), e); porN.set(clave(e.n), e); });
+    for (const tr of filas.slice(f.hr + 1)) {
+      const tcs = wHijos(tr, 'tc'); const txt = tcs.map(wTextoCelda);
+      if (!txt.some(Boolean) || txt.length < Math.max(3, f.cmax / 2)) continue; // vacía o título de zona: se deja igual
+      total++;
+      const id = cId ? clave(txt[cId.c - 1]) : ''; const n = cN ? clave(txt[cN.c - 1]) : '';
+      let e = id ? porId.get(id) : null; if (e && usados.has(e)) e = null;
+      if (!e && n) { const x = porN.get(n); if (x && !usados.has(x) && (!id || !x.numero || clave(x.numero) === id)) e = x; }
+      if (e) { usados.add(e); llenar(tr, e, rev[e.id] || {}); }
+      else { exacta(tr); if (cObs && tcs[cObs.c - 1]) wSetCelda(doc, tcs[cObs.c - 1], '', rPrCol[cObs.c - 1], false); } // no revisado en esta visita
     }
-    tabla.appendChild(tr);
+    for (const e of lista) if (!usados.has(e)) { const tr = protoCopia.cloneNode(true); llenar(tr, e, rev[e.id] || {}); tabla.appendChild(tr); total++; } // agregados en la app
+  } else {
+    filas.slice(f.hr + 1).forEach((tr) => tabla.removeChild(tr));
+    for (const e of lista) {
+      if (protoZona && (e.zona || '') !== zonaAct) { // título de zona como en el Word del cliente
+        zonaAct = e.zona || '';
+        if (zonaAct) { const tz = protoZona.cloneNode(true); const tcz = wHijos(tz, 'tc'); const rz = wTodos(protoZona, 'r')[0]; wSetCelda(doc, tcz[0], zonaAct, rz && wHijos(rz, 'rPr')[0], false); tcz.slice(1).forEach((x) => wSetCelda(doc, x, '', null, false)); tabla.appendChild(tz); }
+      }
+      const tr = protoCopia.cloneNode(true); llenar(tr, e, rev[e.id] || {}); tabla.appendChild(tr); total++;
+    }
   }
   // 2) Fechas, mes y cantidad de equipos antes de la tabla (portada, carta) y en los encabezados
   const reDia = /(\d{1,2})(\s+de\s+)(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(\s+(?:de|del)\s+)(\d{4})/gi;
   const reMes = /(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)((?:\s+de)?\s+)(\d{4})/gi;
   const reCnt = f.nFilas ? new RegExp(`\\b${f.nFilas}(\\s+)(registros|equipos|extintores|unidades)`, 'gi') : null;
-  const fechas = (p) => { wReemplazar(p, reDia, (m, d, a, mes, b) => `${vd}${a}${comoMayus(mes, mesN)}${b}${vy}`); wReemplazar(p, reMes, (m, mes, a) => `${comoMayus(mes, mesN)}${a}${vy}`); if (reCnt) wReemplazar(p, reCnt, (m, a, b) => `${lista.length}${a}${b}`); };
+  const fechas = (p) => { wReemplazar(p, reDia, (m, d, a, mes, b) => `${vd}${a}${comoMayus(mes, mesN)}${b}${vy}`); wReemplazar(p, reMes, (m, mes, a) => `${comoMayus(mes, mesN)}${a}${vy}`); if (reCnt) wReemplazar(p, reCnt, (m, a, b) => `${total}${a}${b}`); };
   const hijos = Array.from(body.childNodes).filter((n) => n.nodeType === 1); const iTabla = hijos.indexOf(tabla);
   hijos.slice(0, iTabla).forEach((el) => { (el.localName === 'p' ? [el] : []).concat(wTodos(el, 'p')).forEach(fechas); });
   // 3) Hallazgos: lo que había después de la tabla hasta el cierre ("Agradecemos…") se escribe de nuevo con lo de esta visita
