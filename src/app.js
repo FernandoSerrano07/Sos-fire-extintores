@@ -1522,8 +1522,17 @@ async function exportDocxGen({ c, v, ext, rev }) {
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   descargar(nombreArchivo(c, v, 'docx'), blob);
 }
+// Formato Word del cliente: el que se subió al proyecto o, para McCormick, el que ya trae la app (CD Anexo o Planta)
+const esMcc = (c) => !!c && /mccormick|mc cormick/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`));
+async function formatoWordDe(c) {
+  if (esWord(c) && c.formatoTpl) return { formato: c.formato, formatoTpl: c.formatoTpl };
+  if (!esMcc(c) || (c.formato && c.formato.items.some((i) => i.t === 'chk'))) return null;
+  const tpl = /planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64;
+  const fm = await parsearDocx(b64ToBuf(tpl)); if (!fm) return null; delete fm.datos;
+  return { formato: fm, formatoTpl: tpl };
+}
 // Botón Word: el Word propio del cliente si lo tiene; si no, el Word editable estándar
-const exportWord = (d) => (esWord(d.c) && d.c.formatoTpl ? exportDocx(d) : exportDocxGen(d));
+async function exportWord(d) { const fw = await formatoWordDe(d.c); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
 
 // Subir el Excel de un cliente (solo administrador): se leen sus columnas y se confirman
 async function subirFormato(file) {
@@ -1592,6 +1601,7 @@ async function exportXlsxTabla({ c, v, ext, rev }) {
 }
 
 async function exportXlsx({ c, v, ext, rev }) {
+  if (!esWord(c) && esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
   if (esWord(c)) return exportXlsxTabla({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
@@ -1639,6 +1649,7 @@ async function exportXlsx({ c, v, ext, rev }) {
 }
 
 async function exportPdf({ c, v, ext, rev }) {
+  if (!esWord(c) && esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
   const RED = [201, 0, 18], BLUE = [29, 78, 144], GRAY = [74, 74, 74];

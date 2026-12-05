@@ -38,6 +38,8 @@ const reemplazos = {
   '/*LIB_CLOUD*/': noScriptEnd(cloud),
   '/*APP_JS*/': noScriptEnd(app),
   '/*LOGO_B64*/': readFileSync('assets/logo.png').toString('base64'),
+  '/*MCC_CD_B64*/': readFileSync('assets/mccormick_cd_anexo.docx').toString('base64'),
+  '/*MCC_PL_B64*/': readFileSync('assets/mccormick_planta.docx').toString('base64'),
   '/*TEMPLATE_B64*/': readFileSync('assets/plantilla_extintores.xlsx').toString('base64'),
   '/*DECAMERON_JSON*/': noScriptEnd(JSON.stringify(decameron)),
   '/*CLOUD_CONFIG*/null': nube ? JSON.stringify(nube) : 'null',
