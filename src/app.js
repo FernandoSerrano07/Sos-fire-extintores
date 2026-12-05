@@ -1393,8 +1393,7 @@ async function exportDocx({ c, v, ext, rev }) {
   const f = c.formato; const zip = await JSZip.loadAsync(b64ToBuf(c.formatoTpl));
   const xml = await zip.file('word/document.xml').async('string'); const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const body = wTodos(doc, 'body')[0]; const tabla = wTablasTop(body)[f.ti]; if (!tabla) throw new Error('No encontré la tabla en el Word del cliente');
-  // Solo los extintores revisados en esta visita (si aún no hay ninguno, va el inventario completo)
-  const todos = ordenReporte(ext); const revisados = todos.filter((e) => rev[e.id] && rev[e.id].t); const lista = revisados.length ? revisados : todos;
+  const lista = ordenReporte(ext); // tabla completa: revisados y no revisados
   const [vy, vm, vd] = String(v.fecha).split('-').map(Number); const mesN = MESES[vm - 1];
   // 1) Tabla: se deja el encabezado, se usa la primera fila como modelo y se llena una fila por extintor
   const filas = wHijos(tabla, 'tr'); const proto = filas[f.pr != null ? f.pr : f.hr + 1] || filas[f.hr]; const protoZona = f.zr >= 0 ? filas[f.zr] : null; let zonaAct = null;
@@ -1475,7 +1474,7 @@ async function exportDocxGen({ c, v, ext, rev }) {
   const x = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const run = (t, { b, sz = 18, rojo, color } = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${b ? '<w:b/>' : ''}${rojo ? '<w:color w:val="C90012"/>' : color ? `<w:color w:val="${color}"/>` : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
   const par = (runs, { al = 'left', after = 80 } = {}) => `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/><w:jc w:val="${al}"/></w:pPr>${runs}</w:p>`;
-  const todos = ordenReporte(ext); const revisados = todos.filter((e) => rev[e.id] && rev[e.id].t); const lista = revisados.length ? revisados : todos; // solo los revisados
+  const lista = ordenReporte(ext); // tabla completa: revisados y no revisados
   const STD = [['n', 'N°'], ['zona', 'Zona'], ['area', 'Área'], ['marca', 'Marca'], ['tipo', 'Tipo'], ['cap', 'Capacidad'], ['serie', 'Serie'], ['recA', 'Recarga anterior'], ['recP', 'Próxima recarga'], ['ph', 'PH'], ['estado', 'Estado'], ['obs', 'Observaciones']]
     .filter(([t]) => !(t === 'recA' || t === 'recP') || usa(c.id, 'recargas')).filter(([t]) => t !== 'ph' || usa(c.id, 'ph')).map(([t, l]) => ({ t, l }));
   const its = c.formato ? c.formato.items.filter((i) => i.t !== 'skip') : STD;
