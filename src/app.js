@@ -1041,7 +1041,7 @@ function renderACliente(cid) {
       ${c.frecuencia === 'semanal' ? `<label class="field">Día de visita<select id="cD">${DIAS.map((d, i) => `<option value="${i}" ${+c.dia === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
       <div class="lbl" style="margin:6px 0 2px">Formato del reporte</div>
       ${c.formato ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esWord(c) ? 'Este cliente usa su propio Word: el reporte sale con su portada, su tabla llena y los hallazgos de la visita.' : 'Este cliente usa su propio Excel.'} El técnico revisa: <b>${esc(critDe(c.id).map((i) => i.l).join(', '))}</b>.</div>` : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Usa el formato estándar de SOS FIRE (el de Decameron). Para que el reporte salga con el formato de otro cliente, suba su Excel o su Word.</div>'}
-      <div class="inline" style="margin-bottom:12px"><button class="btn sm" data-act="fmtSubir">⬆ ${c.formato ? 'Cambiar formato del cliente' : 'Subir formato del cliente (Excel o Word)'}</button>${c.formato ? '<button class="btn sm ghost" data-act="fmtQuitar">Volver al formato estándar</button>' : ''}</div>
+      <div class="inline" style="margin-bottom:12px"><button class="btn sm" data-act="fmtSubir">⬆ ${c.formato ? 'Cambiar formato del cliente' : 'Subir formato del cliente (Excel o Word)'}</button>${c.formato ? '<button class="btn sm ghost" data-act="fmtQuitar">Volver al formato estándar</button>' : ''}${esWord(c) || esMcc(c) ? '<button class="btn sm" data-act="invCompletar">➕ Completar inventario desde el Word</button>' : ''}</div>
       <div class="inline"><button class="btn sm pri" data-act="guardarCliente">Guardar cambios</button><button class="btn sm" data-act="fijar" data-id="${c.id}">${c.fijado ? 'Quitar de fijados' : 'Fijar arriba'}</button>
       ${v && v.estado === 'en_curso' ? '<button class="btn sm" data-act="terminarA">Terminar visita</button>' : v ? '<button class="btn sm" data-act="reabrirA">Reabrir visita</button>' : ''}</div>
       <div class="inline" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${v ? '<button class="btn sm" data-act="borrarVisitaA" style="color:#C90012">Borrar esta visita</button>' : ''}<button class="btn sm" data-act="borrarClienteA" style="color:#C90012">Eliminar proyecto</button></div>
@@ -1561,6 +1561,15 @@ async function formatoWordDe(c) {
 // Botón Word: el Word propio del cliente si lo tiene; si no, el Word editable estándar
 async function exportWord(d) { const fw = await formatoWordDe(d.c); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
 
+// Extintores que trae la tabla del Word del cliente y que faltan en la app (se comparan por N°; si no, por ID y zona)
+async function faltantesDelWord(c, actuales) {
+  const tpl = esMcc(c) ? (/planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64) : c.formatoTpl;
+  if (!tpl) return [];
+  const fm = await parsearDocx(b64ToBuf(tpl)); if (!fm) return [];
+  const k = (x) => String(x == null ? '' : x).trim().toLowerCase().replace(/^0+(?=\d)/, '');
+  const act = actuales.filter((e) => !e.baja);
+  return extintoresDeDocx(fm).filter((w) => !act.some((e) => (k(e.n) && k(e.n) === k(w.n)) || (w.numero && k(e.numero) === k(w.numero) && norm(e.zona || '') === norm(w.zona || '') && norm(e.area || '') === norm(w.area || ''))));
+}
 // Subir el Excel de un cliente (solo administrador): se leen sus columnas y se confirman
 async function subirFormato(file) {
   if (!file) return; const c = cliente(S.aCid); if (!c) return;
@@ -1580,7 +1589,7 @@ async function subirFormato(file) {
     await Cloud.updateCliente(c.id, { formato: ok, formatoTpl: b64 }); toast(word ? 'Formato guardado. El reporte saldrá en este mismo Word' : 'Formato guardado. El reporte saldrá con las columnas de este Excel');
     // Si el cliente todavía no tiene inventario, se carga desde la tabla del Word
     const yaTiene = S.aCid === c.id ? S.aExt.filter((e) => !e.baja).length : 0;
-    const nuevos = word && !yaTiene ? extintoresDeDocx({ ...ok, datos }) : [];
+    const nuevos = word ? (yaTiene ? await faltantesDelWord({ ...c, formatoTpl: b64, formato: ok, nombre: esMcc(c) ? '' : c.nombre, lugar: '' }, S.aExt) : extintoresDeDocx({ ...ok, datos })) : [];
     if (nuevos.length && (await ask('Cargar inventario', `El Word trae ${nuevos.length} extintores (agente, marca, ubicación y fechas de recarga). ¿Los cargo como inventario de ${c.nombre}? Así no hay que capturarlos a mano.`, 'Sí, cargarlos'))) {
       await Cloud.addExtintores(c.id, nuevos); toast(`${nuevos.length} extintores cargados desde el Word`);
     }
@@ -1872,7 +1881,14 @@ const ACT = {
     const buf = await wb.xlsx.writeBuffer(); descargar(`Extintores_${(c ? c.nombre : 'proyecto').replace(/\s+/g, '_')}.xlsx`, new Blob([buf], { type: 'application/octet-stream' }));
   },
   aExtImp: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.docx'; i.onchange = () => importarExtintores(i.files[0]); i.click(); },
-  fmtSubir: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx'; i.onchange = () => subirFormato(i.files[0]); i.click(); },
+  invCompletar: () => run(async () => {
+    const c = cliente(S.aCid); if (!c) return;
+    const faltan = await faltantesDelWord(c, S.aExt);
+    if (!faltan.length) return toast('El inventario ya tiene todos los extintores del Word');
+    if (!(await ask('Completar inventario', `Faltan ${faltan.length} extintores del Word de ${c.nombre} (N° ${faltan.slice(0, 12).map((e) => e.n).join(', ')}${faltan.length > 12 ? '…' : ''}). ¿Los agrego con su área, agente, marca y fechas?`, 'Sí, agregarlos'))) return;
+    await Cloud.addExtintores(c.id, faltan); toast(`${faltan.length} extintores agregados`);
+  }),
+  fmtSubir: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; i.onchange = () => subirFormato(i.files[0]); i.click(); },
   fmtQuitar: async () => { if (!(await ask('Volver al formato estándar', 'El reporte volverá a salir con el formato de SOS FIRE. Las revisiones ya hechas no se pierden.', 'Volver'))) return; Cloud.updateCliente(S.aCid, { formato: Cloud.deleteField(), formatoTpl: Cloud.deleteField() }).then(() => toast('Formato estándar')).catch(cloudError); },
   borrarVisitaA: async () => {
     const v = S.aVisitas.find((x) => x.id === S.aVid); if (!v) return;
