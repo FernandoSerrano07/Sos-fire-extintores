@@ -127,7 +127,8 @@ const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 // Frases que NO son falla (cada parte de la observación se revisa por separado)
 const OBS_OK = /^(en )?(buen )?(estado )?(optimo|bueno|buen estado)$|^ok$|^bien$|^todo bien$|^recargado$|^(esta )?en base metalica$/;
 const partesObs = (o) => String(o || '').split(/[;/\n,]+/).map((x) => norm(x).replace(/[.:!¡]+/g, '').trim()).filter(Boolean);
-const obsHallazgo = (o) => partesObs(o).some((t) => !OBS_OK.test(t));
+const parteOk = (t) => OBS_OK.test(t) || (/optimo|buen estado|en orden/.test(t) && !/\bno\b|falta|sin |golpe|obstru|cambi|retir|dan|mal|vencid|necesit|requier|pendient/.test(t));
+const obsHallazgo = (o) => partesObs(o).some((t) => !parteOk(t));
 function estado(rev) {
   if (!rev) return 'pend';
   if (rev.sit === 'noenc') return 'bad';
