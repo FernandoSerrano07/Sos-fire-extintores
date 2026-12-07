@@ -124,7 +124,10 @@ const phVencido = (ph) => { const m = String(ph || '').match(/^(\d{1,2})\/(\d{4}
 const obsReporte = (e, r) => [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : ''].filter(Boolean).join(' / ');
 const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 
-const obsHallazgo = (o) => { const t = norm(String(o || '').replace(/;/g, ' ')); return !!t && !/^(en )?(estado )?optimo$|^ok$|^bien$|^todo bien$|^recargado$|^esta en base metalica$|^(en estado optimo )?esta en base metalica$/.test(t); };
+// Frases que NO son falla (cada parte de la observación se revisa por separado)
+const OBS_OK = /^(en )?(buen )?(estado )?(optimo|bueno|buen estado)$|^ok$|^bien$|^todo bien$|^recargado$|^(esta )?en base metalica$/;
+const partesObs = (o) => String(o || '').split(/[;/\n,]+/).map((x) => norm(x).replace(/[.:!¡]+/g, '').trim()).filter(Boolean);
+const obsHallazgo = (o) => partesObs(o).some((t) => !OBS_OK.test(t));
 function estado(rev) {
   if (!rev) return 'pend';
   if (rev.sit === 'noenc') return 'bad';
@@ -732,7 +735,7 @@ function okRapido(eid) {
   const e = extDe(eid); if (!e) return;
   const c = Object.fromEntries(critDe(S.cid).map((x) => [x.k, x.good]));
   if (esCO2(e.tipo) && c.presion) c.presion = 'na';
-  ed = { eid, c, obs: '', recAnt: e.recAnt || '', recProx: e.recProx || '', ph: e.ph || '', altura: e.altura || '', sit: '', soporte: sopDe(e, null) };
+  ed = { eid, c, obs: critDe(S.cid).length ? '' : 'En estado óptimo', recAnt: e.recAnt || '', recProx: e.recProx || '', ph: e.ph || '', altura: e.altura || '', sit: '', soporte: sopDe(e, null) };
   guardarFicha({ cerrar: true });
 }
 $('scrim').onclick = cerrarFicha; $('shX').onclick = cerrarFicha;
@@ -1829,6 +1832,11 @@ const ACT = {
   sop: (el) => { ed.soporte = ed.soporte === el.dataset.v && el.dataset.v ? '' : el.dataset.v; pintarFicha(); },
   crit: (el) => { const { k, v } = el.dataset; if (k === 'presion') ed.presionAuto = false; ed.c[k] = ed.c[k] === v ? '' : v; ed.aviso = ''; pintarFicha(); },
   todoBien: () => {
+    if (!critDe(S.cid).length) { // clientes simples (McCormick): "Todo bien" deja la observación en "En estado óptimo"
+      const ok = ed.obs.split(';').map((x) => x.trim()).filter((x) => x && !obsHallazgo(x));
+      if (!ok.some((x) => /optimo/.test(norm(x)))) ok.unshift('En estado óptimo');
+      ed.obs = ok.join('; '); ed.sit = ''; return guardarFicha();
+    }
     for (const c of critDe(S.cid)) ed.c[c.k] = c.good;
     if (esCO2((extDe(ed.eid) || {}).tipo) && usa(S.cid, 'presion')) ed.c.presion = 'na';
     ed.sit = '';
