@@ -1881,13 +1881,15 @@ const ACT = {
     const buf = await wb.xlsx.writeBuffer(); descargar(`Extintores_${(c ? c.nombre : 'proyecto').replace(/\s+/g, '_')}.xlsx`, new Blob([buf], { type: 'application/octet-stream' }));
   },
   aExtImp: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.docx'; i.onchange = () => importarExtintores(i.files[0]); i.click(); },
-  invCompletar: () => run(async () => {
+  invCompletar: async () => {
+    // La pregunta va fuera de run(): el aviso "Generando…" no debe tapar los botones
     const c = cliente(S.aCid); if (!c) return;
-    const faltan = await faltantesDelWord(c, S.aExt);
+    let faltan = [];
+    try { faltan = await faltantesDelWord(c, S.aExt); } catch (e) { return toast('No pude leer el Word: ' + (e.message || e)); }
     if (!faltan.length) return toast('El inventario ya tiene todos los extintores del Word');
     if (!(await ask('Completar inventario', `Faltan ${faltan.length} extintores del Word de ${c.nombre} (N° ${faltan.slice(0, 12).map((e) => e.n).join(', ')}${faltan.length > 12 ? '…' : ''}). ¿Los agrego con su área, agente, marca y fechas?`, 'Sí, agregarlos'))) return;
-    await Cloud.addExtintores(c.id, faltan); toast(`${faltan.length} extintores agregados`);
-  }),
+    run(async () => { await Cloud.addExtintores(c.id, faltan); toast(`${faltan.length} extintores agregados`); });
+  },
   fmtSubir: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; i.onchange = () => subirFormato(i.files[0]); i.click(); },
   fmtQuitar: async () => { if (!(await ask('Volver al formato estándar', 'El reporte volverá a salir con el formato de SOS FIRE. Las revisiones ya hechas no se pierden.', 'Volver'))) return; Cloud.updateCliente(S.aCid, { formato: Cloud.deleteField(), formatoTpl: Cloud.deleteField() }).then(() => toast('Formato estándar')).catch(cloudError); },
   borrarVisitaA: async () => {
