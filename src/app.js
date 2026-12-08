@@ -115,7 +115,7 @@ const SOP = [['', 'Bien'], ['pend', 'Por cambiar'], ['ok', 'Ya se cambió']];
 const SOP_TXT = { pend: 'Se debe efectuar cambio de soporte', ok: 'Se efectuó cambio de soporte' };
 const ALT_MAX = 1.53; // m (5 pies) al tope del extintor de hasta 18 kg
 const esBueno = (c, v) => v === c.good || (c.also || []).includes(v);
-const esCO2 = (t) => /^c[o0]\s*(₂|2)/i.test(String(t || '').trim());
+const esCO2 = (t) => /^c[o0]\s*(₂|2)|dioxido de carbono|di[oó]xido de carbono/i.test(String(t || '').trim());
 const altNum = (a) => { const m = String(a || '').replace(',', '.').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
 const altTxt = (a) => { const n = altNum(a); return n == null ? '' : n.toFixed(2); };
 const sopDe = (e, r) => (r && r.soporte !== undefined ? r.soporte : (e && e.soporte) || '');
@@ -136,7 +136,9 @@ function estado(rev) {
   // Formatos sin revisiones (como el Word de McCormick): revisado = guardado; con observación = hallazgo
   if (Array.isArray(rev.ck) && !rev.ck.length) return !rev.t ? 'pend' : obsHallazgo(rev.obs) ? 'bad' : 'ok';
   if (!rev.c) return 'pend';
-  const KS = rev.ck ? rev.ck.map((k) => CK[k]).filter(Boolean) : CRIT;
+  // Los CO₂ no tienen manómetro: la presión no cuenta para que la revisión quede completa
+  const ex = rev.eid ? (((S && S.ext) || []).find((e) => e.id === rev.eid) || ((S && S.aExt) || []).find((e) => e.id === rev.eid)) : null;
+  const KS = (rev.ck ? rev.ck.map((k) => CK[k]).filter(Boolean) : CRIT).filter((c) => !(c.k === 'presion' && ex && esCO2(ex.tipo)));
   const vals = KS.map((c) => rev.c[c.k]);
   if (vals.every((v) => !v)) return 'pend';
   if (Object.keys(rev.c).some((k) => CK[k] && rev.c[k] && !esBueno(CK[k], rev.c[k]))) return 'bad';
