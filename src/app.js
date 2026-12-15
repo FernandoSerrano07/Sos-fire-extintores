@@ -658,7 +658,7 @@ const extDe = (eid) => S.ext.find((e) => e.id === eid);
 function abrirFicha(eid) {
   const e = extDe(eid); if (!e) return; const r = S.rev[eid];
   ed = { eid, c: r && r.c ? { ...r.c } : {}, obs: r ? r.obs || '' : '', recAnt: (r && r.recAnt) || e.recAnt || '', recProx: (r && r.recProx) || e.recProx || '', ph: (r && r.ph) || e.ph || '', altura: (r && r.altura) || e.altura || '', sit: (r && r.sit) || '', soporte: sopDe(e, r), prevMalo: estado(r) === 'bad', aviso: '' };
-  if (usa(S.cid, 'presion') && !ed.c.presion && esCO2(e.tipo) && !ed.sit) { ed.c.presion = 'na'; ed.presionAuto = true; }
+  if (usa(S.cid, 'presion') && !ed.c.presion && esCO2(e.tipo) && ed.sit !== 'noenc') { ed.c.presion = 'na'; ed.presionAuto = true; }
   $('shN').textContent = '#' + (e.n ?? ''); $('shArea').textContent = e.area || '(sin área)'; $('shZona').textContent = e.zona || '';
   pintarFicha(); $('scrim').classList.add('on'); $('sheet').classList.add('on'); $('shBody').scrollTop = 0;
 }
@@ -685,7 +685,7 @@ function pintarFicha() {
     <button class="allok" data-act="todoBien">${ed.prevMalo ? '✓ Cambiar a todo bien' : '✓ Todo bien · Guardar'}</button>
     ${fmtSinChk(cliPorId(S.cid)) ? '' : `<div class="lbl">Situación del extintor</div>
     <div class="seg sit">${SIT.map(([v, l]) => `<button data-act="sit" data-v="${v}" class="${ed.sit === v ? (v === '' ? 'g' : v === 'noenc' ? 'b' : 'w') : ''}">${l}</button>`).join('')}</div>`}
-    ${ed.sit ? `<div class="editbar" style="margin-top:10px">${ed.sit === 'noenc' ? 'No se encontró en su lugar: queda como hallazgo. Anote dónde estaba o dónde puede estar.' : ed.sit === 'reserva' ? 'Está de reserva: no se revisa el estado, solo queda anotado.' : 'Fue retirado del sitio (por ejemplo a MYRE o a bodega). Anote el motivo abajo.'}</div>` : `
+    ${ed.sit ? `<div class="editbar" style="margin-top:10px">${ed.sit === 'noenc' ? 'No se encontró en su lugar: queda como hallazgo. Anote dónde estaba o dónde puede estar.' : ed.sit === 'reserva' ? 'Está de reserva: puede marcar su estado (manómetro, cilindro, etc.) si lo revisó.' : 'Fue retirado del sitio (por ejemplo a MYRE o a bodega). Anote el motivo abajo; si lo revisó, puede marcar su estado.'}</div>` : ''}${ed.sit === 'noenc' ? '' : `
     ${critDe(S.cid).length ? '<div class="lbl">Verificar estado</div>' : ''}
     <div>${critDe(S.cid).map((c) => `<div class="crit ${c.wide ? 'wide' : ''}"><span class="l">${c.l}${c.k === 'presion' && esCO2(e.tipo) ? ' <small class="muted">· el CO₂ no tiene manómetro</small>' : ''}</span><div class="seg">${c.o.map(([v, l]) => `<button data-act="crit" data-k="${c.k}" data-v="${v}" class="${ed.c[c.k] === v ? (esBueno(c, v) ? 'g' : 'b') : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     ${usa(S.cid, 'altura') ? `<div class="crit wide"><span class="l">Altura al tope (metros) <small id="altHint" style="color:var(--warn);font-weight:700">${altNum(ed.altura) > ALT_MAX ? '· pasa de 1.53 m' : ''}</small></span>
@@ -723,7 +723,7 @@ function guardarFicha({ cerrar = true } = {}) {
   for (const k of ['recAnt', 'recProx', 'ph']) if (ed[k] && !/^\d{2}\/\d{4}$/.test(ed[k]) && !(k === 'ph' && /^\d{4}$/.test(ed[k]))) { $('fHint').textContent = 'Las fechas van como MM/AAAA, por ejemplo 03/2027.'; return false; }
   const prev = S.rev[ed.eid] ? JSON.parse(JSON.stringify(S.rev[ed.eid])) : null; const eid = ed.eid;
   if (esCO2(e && e.tipo) === false) ed.ph = '';
-  const rec = { eid, ck: critDe(S.cid).map((x) => x.k), c: ed.sit ? {} : ed.c, obs: ed.obs.trim(), recAnt: ed.recAnt, recProx: ed.recProx, ph: ed.ph, altura: altTxt(ed.altura), sit: ed.sit || '', soporte: ed.soporte || '', t: Date.now(), by: yo(), uid: Cloud.uid() };
+  const rec = { eid, ck: critDe(S.cid).map((x) => x.k), c: ed.sit === 'noenc' ? {} : ed.c, obs: ed.obs.trim(), recAnt: ed.recAnt, recProx: ed.recProx, ph: ed.ph, altura: altTxt(ed.altura), sit: ed.sit || '', soporte: ed.soporte || '', t: Date.now(), by: yo(), uid: Cloud.uid() };
   S.rev[eid] = rec; Cloud.saveRevision(S.vid, eid, rec).catch(cloudError);
   const sopPend = rec.soporte === 'pend' ? 'pend' : '';
   if (e && (e.recAnt !== rec.recAnt || e.recProx !== rec.recProx || (e.ph || '') !== rec.ph || (e.altura || '') !== rec.altura || (e.soporte || '') !== sopPend)) { const dd = { recAnt: rec.recAnt, recProx: rec.recProx, ph: rec.ph, altura: rec.altura, soporte: sopPend }; Object.assign(e, dd); Cloud.saveExtintor(S.cid, eid, dd).catch(cloudError); }
@@ -1842,7 +1842,7 @@ const ACT = {
     }
     for (const c of critDe(S.cid)) ed.c[c.k] = c.good;
     if (esCO2((extDe(ed.eid) || {}).tipo) && usa(S.cid, 'presion')) ed.c.presion = 'na';
-    ed.sit = '';
+    if (ed.sit === 'noenc') ed.sit = ''; // reserva y retirado se conservan
     if (ed.prevMalo && ed.obs.trim()) { ed.prevMalo = false; pintarFicha(); $('fObs').style.borderColor = 'var(--warn)'; $('fHint').textContent = 'Ya quedó todo en bien. ¿La observación sigue aplicando? Bórrela o edítela y toque Guardar.'; $('fObs').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     guardarFicha();
   },
