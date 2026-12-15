@@ -296,6 +296,13 @@ window.addEventListener('pagehide', () => { if (S.vid) Cloud.salir(S.vid, Cloud.
 async function entrarCliente(cid) {
   const c = cliente(cid); if (!c) return;
   const v = visitaAbiertaDe(cid);
+  if (v && v.fecha && v.fecha !== hoyISO()) {
+    // Visita de otro día que quedó sin terminar: se pregunta para no seguir trabajando con la fecha vieja
+    const nueva = await ask(`Visita abierta del ${fmtFecha(v.fecha)}`, `Hay una visita de ${c.nombre} del ${fmtFecha(v.fecha)} que no se terminó. ¿Inicia la visita de hoy (${fmtFecha(hoyISO())})? La del ${fmtFecha(v.fecha)} se termina y queda en el historial. Si toca Cancelar, sigue en la del ${fmtFecha(v.fecha)}.`, 'Iniciar la de hoy');
+    if (!nueva) return go('#/v/' + v.id);
+    await Cloud.updateVisita(v.id, { estado: 'terminada', cerrada: Date.now() }).catch(cloudError);
+    return go('#/v/' + nuevaVisita(c));
+  }
   if (v) return go('#/v/' + v.id);
   if (!(await ask(`Iniciar visita en ${c.nombre}`, `Se abrirá la inspección de hoy (${fmtFecha(hoyISO())}). Los demás técnicos que entren a este proyecto trabajarán en la misma.`, 'Iniciar visita'))) return;
   go('#/v/' + nuevaVisita(c));
@@ -1049,7 +1056,7 @@ function renderACliente(cid) {
       ${c.formato ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">${esWord(c) ? 'Este cliente usa su propio Word: el reporte sale con su portada, su tabla llena y los hallazgos de la visita.' : 'Este cliente usa su propio Excel.'} El técnico revisa: <b>${esc(critDe(c.id).map((i) => i.l).join(', '))}</b>.</div>` : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Usa el formato estándar de SOS FIRE (el de Decameron). Para que el reporte salga con el formato de otro cliente, suba su Excel o su Word.</div>'}
       <div class="inline" style="margin-bottom:12px"><button class="btn sm" data-act="fmtSubir">⬆ ${c.formato ? 'Cambiar formato del cliente' : 'Subir formato del cliente (Excel o Word)'}</button>${c.formato ? '<button class="btn sm ghost" data-act="fmtQuitar">Volver al formato estándar</button>' : ''}${esWord(c) || esMcc(c) ? '<button class="btn sm" data-act="invCompletar">➕ Completar inventario desde el Word</button>' : ''}</div>
       <div class="inline"><button class="btn sm pri" data-act="guardarCliente">Guardar cambios</button><button class="btn sm" data-act="fijar" data-id="${c.id}">${c.fijado ? 'Quitar de fijados' : 'Fijar arriba'}</button>
-      ${v && v.estado === 'en_curso' ? '<button class="btn sm" data-act="terminarA">Terminar visita</button>' : v ? '<button class="btn sm" data-act="reabrirA">Reabrir visita</button>' : ''}</div>
+      ${v && v.estado === 'en_curso' ? '<button class="btn sm" data-act="terminarA">Terminar visita</button>' : v ? '<button class="btn sm" data-act="reabrirA">Reabrir visita</button>' : ''}${v ? '<button class="btn sm" data-act="fechaA">Cambiar fecha</button>' : ''}</div>
       <div class="inline" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${v ? '<button class="btn sm" data-act="borrarVisitaA" style="color:#C90012">Borrar esta visita</button>' : ''}<button class="btn sm" data-act="borrarClienteA" style="color:#C90012">Eliminar proyecto</button></div>
     </div></div></div></div>
   </main></div>`;
@@ -1866,6 +1873,12 @@ const ACT = {
   xlsxV: (el) => run(async () => exportXlsx(await datosVisita(el.dataset.id))),
   pdfV: (el) => run(async () => exportPdf(await datosVisita(el.dataset.id))),
   nuevaVisitaA: () => { const c = cliente(S.aCid); const vid = nuevaVisita(c); verVisitaAdm(vid); toast('Visita de hoy iniciada'); },
+  fechaA: async () => {
+    const v = S.aVisitas.find((x) => x.id === S.aVid); if (!v) return;
+    const ok = await ask('Cambiar fecha de la visita', `Fecha actual: ${fmtFecha(v.fecha)}. Elija la fecha correcta:`, 'Guardar fecha', `<input type="date" id="fechaNueva" value="${hoyISO()}" style="width:100%;margin-top:10px;font-size:16px;padding:10px">`);
+    const f = ok && $('fechaNueva') ? $('fechaNueva').value : ''; if (!f) return;
+    run(async () => { await Cloud.updateVisita(v.id, { fecha: f }); toast(`Visita cambiada al ${fmtFecha(f)}`); });
+  },
   terminarA: async () => { if (!(await ask('Terminar visita', 'La visita pasa al historial.', 'Terminar'))) return; Cloud.updateVisita(S.aVid, { estado: 'terminada', cerrada: Date.now(), resumen: calcResumen(S.aExt, S.aRev) }).catch(cloudError); },
   resEdit: async (el) => {
     const v = S.visita && S.visita.id === el.dataset.id ? S.visita : (S.aVisitas.find((x) => x.id === el.dataset.id) || S.visita); if (!v) return;
