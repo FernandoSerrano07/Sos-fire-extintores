@@ -1016,7 +1016,7 @@ function renderACliente(cid) {
     <div class="phead"><div class="pl">${logoProy(c).replace('class="lg"', 'class="lg"')}<div style="min-width:0"><h1>${esc(c.nombre)}${c.lugar && c.lugar !== c.nombre ? ` <span style="color:var(--mut);font-weight:500">· ${esc(c.lugar)}</span>` : ''}</h1>
         <div class="tags">${stV}<span class="tg">${ICON.ext}${ext.length} extintores</span><span class="tg">${ICON.cal}${esc(frecTxt(c))}</span>${c.fijado ? `<span class="tg">${ICON.pinS}Fijado</span>` : ''}${c.creadoPor ? `<span class="tg">${ICON.users}Creado por ${esc(c.creadoPor)}</span>` : ''}</div></div></div>
       <div class="inline">
-        ${S.aVisitas.length ? `<select class="sm" id="selV" aria-label="Visita">${S.aVisitas.map((x) => `<option value="${x.id}" ${x.id === S.aVid ? 'selected' : ''}>Visita ${fmtFecha(x.fecha)}${x.estado === 'en_curso' ? ' (en curso)' : ''}</option>`).join('')}</select>` : ''}
+        ${S.aVisitas.length ? `<select class="sm" id="selV" aria-label="Visita">${S.aVisitas.map((x) => `<option value="${x.id}" ${x.id === S.aVid ? 'selected' : ''}>Visita ${fmtFecha(x.fecha)}${x.estado === 'en_curso' ? ' (en curso)' : ''}</option>`).join('')}</select>${v ? '<button class="btn sm" data-act="fechaA" style="margin-left:6px">📅 Cambiar fecha</button>' : ''}` : ''}
         ${v ? `<button class="btn" data-act="go" data-h="#/v/${v.id}">${ICON.phone.replace('<svg', '<svg width="16" height="16"')}Ver como técnico</button><button class="btn" data-act="docxA" style="color:#2B579A">⬇ Word</button><button class="btn xl" data-act="xlsxA">⬇ Excel</button><button class="btn pri" data-act="pdfA">⬇ PDF</button>` : `<button class="btn pri" data-act="nuevaVisitaA">Iniciar visita de hoy</button>`}
       </div></div>
     ${v ? `<div class="kpis">
