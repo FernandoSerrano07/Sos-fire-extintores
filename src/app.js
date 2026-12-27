@@ -1444,8 +1444,10 @@ async function exportDocx({ c, v, ext, rev }) {
       if (!txt.some(Boolean) || txt.length < Math.max(3, f.cmax / 2)) continue; // vacía o título de zona: se deja igual
       total++;
       const id = cId ? clave(txt[cId.c - 1]) : ''; const n = cN ? clave(txt[cN.c - 1]) : '';
-      let e = id ? porId.get(id) : null; if (e && usados.has(e)) e = null;
-      if (!e && n) { const x = porN.get(n); if (x && !usados.has(x) && (!id || !x.numero || clave(x.numero) === id)) e = x; }
+      // Primero por N° (es único); el ID se repite entre zonas, así que solo se usa junto con el área
+      let e = null;
+      if (n) { const x = porN.get(n); if (x && !usados.has(x) && (!id || !x.numero || clave(x.numero) === id)) e = x; }
+      if (!e && id) { const cA = colDe('area'); const area = cA ? norm(txt[cA.c - 1] || '') : ''; e = lista.find((y) => !usados.has(y) && clave(y.numero) === id && (!area || norm(y.area || '') === area)) || null; }
       if (e) { usados.add(e); llenar(tr, e, rev[e.id] || {}); }
       else { exacta(tr); if (cObs && tcs[cObs.c - 1]) wSetCelda(doc, tcs[cObs.c - 1], '', rPrCol[cObs.c - 1], false); } // no revisado en esta visita
     }
@@ -1559,10 +1561,22 @@ async function exportDocxGen({ c, v, ext, rev }) {
 }
 // Formato Word del cliente: el que se subió al proyecto o, para McCormick, el que ya trae la app (CD Anexo o Planta)
 const esMcc = (c) => !!c && /mccormick|mc cormick/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`));
-async function formatoWordDe(c) {
+// Cuál Word de McCormick va: el que más coincide con las áreas del inventario; si no hay inventario, por el nombre
+const _mccAreas = {};
+async function areasDe(tpl) { if (!_mccAreas[tpl.length]) { const fm = await parsearDocx(b64ToBuf(tpl)); _mccAreas[tpl.length] = new Set(fm ? extintoresDeDocx(fm).map((e) => norm(e.area || '')) : []); } return _mccAreas[tpl.length]; }
+async function tplMcc(c, ext) {
+  const nom = norm(`${c.nombre || ''}`); const lug = norm(`${c.lugar || ''}`);
+  const porNombre = /anexo|\bcd\b/.test(nom) ? MCC_CD_B64 : /planta/.test(nom) ? MCC_PL_B64 : /anexo|\bcd\b/.test(lug) ? MCC_CD_B64 : /planta/.test(lug) ? MCC_PL_B64 : MCC_CD_B64;
+  const areas = (ext || []).filter((e) => !e.baja).map((e) => norm(e.area || '')).filter(Boolean);
+  if (!areas.length) return porNombre;
+  const [a, b] = [await areasDe(MCC_CD_B64), await areasDe(MCC_PL_B64)];
+  const sa = areas.filter((x) => a.has(x)).length, sb = areas.filter((x) => b.has(x)).length;
+  return sa > sb ? MCC_CD_B64 : sb > sa ? MCC_PL_B64 : porNombre;
+}
+async function formatoWordDe(c, ext) {
   // McCormick siempre con el Word que trae la app: portada con el sitio (CD ANEXO o PLANTA) y el correo de Ana
   if (esMcc(c) && !(c.formato && c.formato.items.some((i) => i.t === 'chk'))) {
-    const tpl = /planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64;
+    const tpl = await tplMcc(c, ext);
     const fm = await parsearDocx(b64ToBuf(tpl)); if (fm) { delete fm.datos; return { formato: fm, formatoTpl: tpl }; }
   }
   if (esWord(c) && c.formatoTpl) return { formato: c.formato, formatoTpl: c.formatoTpl };
@@ -1572,11 +1586,11 @@ async function formatoWordDe(c) {
   return { formato: fm, formatoTpl: tpl };
 }
 // Botón Word: el Word propio del cliente si lo tiene; si no, el Word editable estándar
-async function exportWord(d) { const fw = await formatoWordDe(d.c); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
+async function exportWord(d) { const fw = await formatoWordDe(d.c, d.ext); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
 
 // Extintores que trae la tabla del Word del cliente y que faltan en la app (se comparan por N°; si no, por ID y zona)
 async function faltantesDelWord(c, actuales) {
-  const tpl = esMcc(c) ? (/planta/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`)) ? MCC_PL_B64 : MCC_CD_B64) : c.formatoTpl;
+  const tpl = esMcc(c) ? await tplMcc(c, actuales) : c.formatoTpl;
   if (!tpl) return [];
   const fm = await parsearDocx(b64ToBuf(tpl)); if (!fm) return [];
   const k = (x) => String(x == null ? '' : x).trim().toLowerCase().replace(/^0+(?=\d)/, '');
@@ -1650,7 +1664,7 @@ async function exportXlsxTabla({ c, v, ext, rev }) {
 }
 
 async function exportXlsx({ c, v, ext, rev }) {
-  if (esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
+  if (esMcc(c)) { const fw = await formatoWordDe(c, ext); if (fw) c = { ...c, ...fw }; }
   if (esWord(c)) return exportXlsxTabla({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64));
@@ -1698,7 +1712,7 @@ async function exportXlsx({ c, v, ext, rev }) {
 }
 
 async function exportPdf({ c, v, ext, rev }) {
-  if (esMcc(c)) { const fw = await formatoWordDe(c); if (fw) c = { ...c, ...fw }; }
+  if (esMcc(c)) { const fw = await formatoWordDe(c, ext); if (fw) c = { ...c, ...fw }; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
   const RED = [201, 0, 18], BLUE = [29, 78, 144], GRAY = [74, 74, 74];
