@@ -1150,7 +1150,9 @@ async function datosVisita(vid) {
   return { c, v, ext: ext || S.aExt, rev };
 }
 // Orden del reporte: por zona (en el orden en que aparecen) y luego por N°
-function ordenReporte(ext) { const z = zonasDe(ext); return ext.slice().sort((a, b) => z.indexOf(a.zona || '') - z.indexOf(b.zona || '') || (a.n || 0) - (b.n || 0)); }
+// Reportes en orden de N° (1, 2, 3…); a igual N°, por zona
+const numN = (x) => { const m = String(x == null ? '' : x).match(/\d+/); return m ? +m[0] : Infinity; };
+function ordenReporte(ext) { const z = zonasDe(ext); return ext.slice().sort((a, b) => numN(a.n) - numN(b.n) || z.indexOf(a.zona || '') - z.indexOf(b.zona || '')); }
 
 // Observaciones legibles al imprimir: letra un poco menor, ajuste de texto y fila que crece según el largo
 function obsCelda(ws, cell, rowNum, anchoCh, hMin) {
