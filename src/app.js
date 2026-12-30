@@ -131,7 +131,7 @@ const obsReporte = (e, r) => {
   if (dec && sop === SOP_TXT.ok) sop = ''; // en Decameron "Ya se cambió" se marcó por confusión: no sale en el reporte
   const t = [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', sop].filter(Boolean).join(' / ');
   if (t || !dec || !r || !r.t) return t;
-  if (estado(r) !== 'bad') return 'Todo correcto'; // revisado y sin falla (aunque le falte marcar algún punto)
+  if (estado(r) !== 'bad') return ''; // revisado y sin falla: la celda queda en blanco (así lo pidió el cliente)
   // Con algún punto en Malo/No y sin observación: se dice cuál, para que no quede en blanco
   return Object.entries(r.c || {}).filter(([k, v]) => CK[k] && v && !esBueno(CK[k], v)).map(([k, v]) => `${CK[k].l}: ${optLabel(k, v)}`).join(' / ');
 };
