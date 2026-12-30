@@ -123,7 +123,15 @@ const altTxt = (a) => { const n = altNum(a); return n == null ? '' : n.toFixed(2
 const sopDe = (e, r) => (r && r.soporte !== undefined ? r.soporte : (e && e.soporte) || '');
 const phVencido = (ph) => { const m = String(ph || '').match(/^(\d{1,2})\/(\d{4})$/); if (!m) return false; const d = new Date(); return (d.getFullYear() * 12 + d.getMonth()) - (+m[2] * 12 + (+m[1] - 1)) >= 60; };
 // Observaciones como las escribe el cliente: "PH ficticia / Se debe efectuar cambio de soporte"
-const obsReporte = (e, r) => [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : ''].filter(Boolean).join(' / ');
+// Cliente del reporte que se está generando (lo fijan exportXlsx, exportPdf y exportWord)
+let REP_CLI = null;
+const obsReporte = (e, r) => {
+  const dec = esDecameron(REP_CLI);
+  let sop = r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : '';
+  if (dec && sop === SOP_TXT.ok) sop = ''; // en Decameron "Ya se cambió" se marcó por confusión: no sale en el reporte
+  const t = [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', sop].filter(Boolean).join(' / ');
+  return !t && dec && r && r.t && estado(r) === 'ok' ? 'Todo correcto' : t;
+};
 const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 
 // Frases que NO son falla (cada parte de la observación se revisa por separado)
@@ -1598,7 +1606,7 @@ async function formatoWordDe(c, ext) {
   return { formato: fm, formatoTpl: tpl };
 }
 // Botón Word: el Word propio del cliente si lo tiene; si no, el Word editable estándar
-async function exportWord(d) { const fw = await formatoWordDe(d.c, d.ext); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
+async function exportWord(d) { REP_CLI = d.c; const fw = await formatoWordDe(d.c, d.ext); return fw ? exportDocx({ ...d, c: { ...d.c, ...fw } }) : exportDocxGen(d); }
 
 // Extintores que trae la tabla del Word del cliente y que faltan en la app (se comparan por N°; si no, por ID y zona)
 async function faltantesDelWord(c, actuales) {
@@ -1676,6 +1684,7 @@ async function exportXlsxTabla({ c, v, ext, rev }) {
 }
 
 async function exportXlsx({ c, v, ext, rev }) {
+  REP_CLI = c;
   if (esMcc(c)) { const fw = await formatoWordDe(c, ext); if (fw) c = { ...c, ...fw }; }
   if (esWord(c)) return exportXlsxTabla({ c, v, ext, rev });
   if (c.formato && c.formatoTpl) return exportXlsxFmt({ c, v, ext, rev });
@@ -1724,6 +1733,7 @@ async function exportXlsx({ c, v, ext, rev }) {
 }
 
 async function exportPdf({ c, v, ext, rev }) {
+  REP_CLI = c;
   if (esMcc(c)) { const fw = await formatoWordDe(c, ext); if (fw) c = { ...c, ...fw }; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
