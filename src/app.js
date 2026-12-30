@@ -1154,7 +1154,15 @@ async function datosVisita(vid) {
 // Orden del reporte: por zona (en el orden en que aparecen) y luego por N°
 // Reportes en orden de N° (1, 2, 3…); a igual N°, por zona
 const numN = (x) => { const m = String(x == null ? '' : x).match(/\d+/); return m ? +m[0] : Infinity; };
-function ordenReporte(ext) { const z = zonasDe(ext); return ext.slice().sort((a, b) => numN(a.n) - numN(b.n) || z.indexOf(a.zona || '') - z.indexOf(b.zona || '')); }
+function ordenReporte(ext) {
+  const z = zonasDe(ext);
+  // Si el "Número del extintor" es único (como en Decameron), el reporte va en ese orden; los que no tienen número, al final.
+  // Si se repite entre zonas (como el ID de McCormick), se usa el N°.
+  const nums = ext.map((e) => numN(e.numero)).filter((x) => x !== Infinity);
+  const porNumero = nums.length >= ext.length * 0.6 && new Set(nums).size >= nums.length * 0.95;
+  const k = (e) => (porNumero ? numN(e.numero) : numN(e.n));
+  return ext.slice().sort((a, b) => k(a) - k(b) || numN(a.n) - numN(b.n) || z.indexOf(a.zona || '') - z.indexOf(b.zona || ''));
+}
 
 // Observaciones legibles al imprimir: letra un poco menor, ajuste de texto y fila que crece según el largo
 function obsCelda(ws, cell, rowNum, anchoCh, hMin) {
