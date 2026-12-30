@@ -130,7 +130,10 @@ const obsReporte = (e, r) => {
   let sop = r && r.t ? SOP_TXT[sopDe(e, r)] || '' : sopDe(e, r) === 'pend' ? SOP_TXT.pend : '';
   if (dec && sop === SOP_TXT.ok) sop = ''; // en Decameron "Ya se cambió" se marcó por confusión: no sale en el reporte
   const t = [r && r.sit ? SIT_TXT[r.sit] : '', r && r.obs ? r.obs.split(';').map((x) => x.trim()).filter(Boolean).join(' / ') : '', sop].filter(Boolean).join(' / ');
-  return !t && dec && r && r.t && estado(r) !== 'bad' ? 'Todo correcto' : t; // revisado y sin falla (aunque le falte marcar algún punto)
+  if (t || !dec || !r || !r.t) return t;
+  if (estado(r) !== 'bad') return 'Todo correcto'; // revisado y sin falla (aunque le falte marcar algún punto)
+  // Con algún punto en Malo/No y sin observación: se dice cuál, para que no quede en blanco
+  return Object.entries(r.c || {}).filter(([k, v]) => CK[k] && v && !esBueno(CK[k], v)).map(([k, v]) => `${CK[k].l}: ${optLabel(k, v)}`).join(' / ');
 };
 const TIPOS = ['ABC', 'CO₂', 'K', 'Agua', 'BC', 'Otro'];
 
