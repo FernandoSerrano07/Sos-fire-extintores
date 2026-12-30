@@ -112,6 +112,8 @@ const SIT = [['', 'Normal'], ['noenc', 'No se encontró'], ['reserva', 'Reserva'
 const SIT_TXT = { noenc: 'No encontrado', reserva: 'Reserva', retirado: 'Retirado' };
 // Soporte (la gran mayoría de la hoja 2 lo anota en Observaciones)
 const SOP = [['', 'Bien'], ['pend', 'Por cambiar'], ['ok', 'Ya se cambió']];
+// En Decameron el soporte solo se marca como Bien
+const esDecameron = (c) => !!c && /decameron/.test(norm(`${c.nombre || ''} ${c.lugar || ''}`));
 const SOP_TXT = { pend: 'Se debe efectuar cambio de soporte', ok: 'Se efectuó cambio de soporte' };
 const ALT_MAX = 1.53; // m (5 pies) al tope del extintor de hasta 18 kg
 const esBueno = (c, v) => v === c.good || (c.also || []).includes(v);
@@ -697,7 +699,7 @@ function pintarFicha() {
     <div>${critDe(S.cid).map((c) => `<div class="crit ${c.wide ? 'wide' : ''}"><span class="l">${c.l}${c.k === 'presion' && esCO2(e.tipo) ? ' <small class="muted">· el CO₂ no tiene manómetro</small>' : ''}</span><div class="seg">${c.o.map(([v, l]) => `<button data-act="crit" data-k="${c.k}" data-v="${v}" class="${ed.c[c.k] === v ? (esBueno(c, v) ? 'g' : 'b') : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     ${usa(S.cid, 'altura') ? `<div class="crit wide"><span class="l">Altura al tope (metros) <small id="altHint" style="color:var(--warn);font-weight:700">${altNum(ed.altura) > ALT_MAX ? '· pasa de 1.53 m' : ''}</small></span>
       <input id="fAlt" class="altin" inputmode="decimal" placeholder="1.50" value="${esc(ed.altura)}"></div>` : ''}
-    ${fmtSinChk(cliPorId(S.cid)) ? '' : `<div class="crit wide"><span class="l">Soporte</span><div class="seg">${SOP.map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}`}
+    ${fmtSinChk(cliPorId(S.cid)) ? '' : `<div class="crit wide"><span class="l">Soporte</span><div class="seg">${(esDecameron(cliPorId(S.cid)) ? SOP.filter(([v]) => v === '') : SOP).map(([v, l]) => `<button data-act="sop" data-v="${v}" class="${ed.soporte === v ? (v === 'pend' ? 'b' : 'g') : ''}">${l}</button>`).join('')}</div></div>`}`}
     ${usa(S.cid, 'recargas') || usa(S.cid, 'ph') ? `    <div class="dates">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Fechas</span><span class="muted" style="font-size:11.5px">${r ? '' : 'Vienen de la inspección pasada'}</span></div>
       <div class="g3">
